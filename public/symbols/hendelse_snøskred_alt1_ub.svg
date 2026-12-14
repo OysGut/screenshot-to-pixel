@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1315.9 1315.9">
+  <!-- Generator: Adobe Illustrator 29.3.0, SVG Export Plug-In . SVG Version: 2.1.0 Build 146)  -->
+  <defs>
+    <style>
+      .st0 {
+        stroke: #000;
+      }
+
+      .st0, .st1 {
+        fill: #010101;
+      }
+
+      .st0, .st2, .st3 {
+        stroke-miterlimit: 10;
+      }
+
+      .st2 {
+        fill: none;
+      }
+
+      .st2, .st3 {
+        stroke: #010101;
+        stroke-width: 14.2px;
+      }
+
+      .st3 {
+        fill: #fffffe;
+      }
+
+      .st4 {
+        display: none;
+      }
+    </style>
+  </defs>
+  <g id="Layer_2">
+    <g id="Layer_11">
+      <g id="Layer_111" data-name="Layer_11">
+        <g id="Layer_111">
+          <g id="Layer_1111">
+            <g id="Layer_11111" data-name="Layer_1111">
+              <path class="st1" d="M658,50.3l611.4,467.1-234.4,758.4H280.8L46.5,517.5,658,50.3M658,0L0,502.6l251.3,813.3h813.3l251.3-813.3L658,0h0Z"/>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="Layer_1">
+    <g id="Layer_112" data-name="Layer_11">
+      <g id="Layer_21" data-name="Layer_2">
+        <path class="st0" d="M254.7,1283.2l-56.7-186.2s62.6,46.6,357.8-281.7c270.9-271.1,383.6-576.7,383.6-576.7l373,272.7-256.5,776"/>
+      </g>
+      <circle class="st3" cx="644.4" cy="651.9" r="60"/>
+      <circle class="st3" cx="784.4" cy="997" r="50"/>
+      <circle class="st3" cx="806.7" cy="841.9" r="60"/>
+      <circle class="st3" cx="735.5" cy="1177" r="80"/>
+      <circle class="st3" cx="704.4" cy="801.9" r="80"/>
+      <circle class="st3" cx="484.4" cy="1097" r="100"/>
+      <circle class="st3" cx="525.2" cy="815.3" r="70"/>
+      <circle class="st3" cx="816.7" cy="673.1" r="50"/>
+      <circle class="st3" cx="885.2" cy="548.1" r="40"/>
+      <circle class="st3" cx="495.2" cy="699.5" r="40"/>
+      <circle class="st3" cx="756.7" cy="544.2" r="40"/>
+      <g id="Layer_3" class="st4">
+        <line class="st2" x1="1065" y1="387.4" x2="829.3" y2="793.9"/>
+        <line class="st2" x1="1006.7" y1="387.4" x2="659" y2="850.3"/>
+        <line class="st2" x1="955.1" y1="381" x2="677.6" y2="671.9"/>
+      </g>
+      <circle class="st3" cx="1020.1" cy="481.7" r="50"/>
+      <circle class="st3" cx="935.2" cy="781.9" r="60"/>
+      <circle class="st3" cx="994.6" cy="364.5" r="40"/>
+      <circle class="st3" cx="862.9" cy="437.2" r="50"/>
+      <circle class="st3" cx="400.2" cy="922.1" r="60"/>
+      <circle class="st3" cx="954.6" cy="623.1" r="75"/>
+    </g>
+    <circle class="st3" cx="636.7" cy="968" r="80"/>
+    <circle class="st3" cx="919.6" cy="997" r="75"/>
+  </g>
+</svg>

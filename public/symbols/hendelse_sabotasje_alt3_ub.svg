@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1315.9 1315.9">
+  <!-- Generator: Adobe Illustrator 29.3.1, SVG Export Plug-In . SVG Version: 2.1.0 Build 151)  -->
+  <defs>
+    <style>
+      .st0, .st1 {
+        fill: #010101;
+      }
+
+      .st2 {
+        fill: none;
+        stroke-linejoin: round;
+        stroke-width: 100px;
+      }
+
+      .st2, .st1, .st3 {
+        stroke: #010101;
+      }
+
+      .st1, .st3 {
+        stroke-miterlimit: 10;
+      }
+
+      .st3 {
+        fill: #fffffe;
+        stroke-width: 40px;
+      }
+    </style>
+  </defs>
+  <g id="Layer_2">
+    <g id="Layer_11">
+      <g id="Layer_111">
+        <g id="Layer_1111" data-name="Layer_111">
+          <g id="Layer_1111">
+            <g id="Layer_11111">
+              <path class="st0" d="M658.8,50.9l611.4,467.1-234.4,758.4H281.6L47.3,518.1,658.8,50.9M658.8.6L.8,503.2l251.3,813.3h813.3l251.3-813.3L658.8.6h0Z"/>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="Layer_11" data-name="Layer_1">
+    <g id="Layer_21">
+      <path class="st2" d="M47.3,518.1l1172,261"/>
+    </g>
+    <g id="Layer_3">
+      <polygon class="st3" points="332.7 366.5 615.3 507.8 761.7 238.5 792.3 509.8 1045.7 428.5 838.7 676.5 1016.3 866.8 813.3 838.8 895.6 1175.7 650.3 873.8 335.1 1129.7 493.3 781.8 199.7 692.1 451.3 617.8 332.7 366.5"/>
+      <polygon class="st1" points="533.3 579.3 643.3 614.8 690.3 525.8 693.3 627.8 776.3 610.6 712.1 670.1 749.6 718.1 699.3 708.8 715.5 802.4 659.7 724.7 579.2 802.4 618.3 701.8 531.3 691.8 600.3 657.3 533.3 579.3"/>
+    </g>
+  </g>
+</svg>
