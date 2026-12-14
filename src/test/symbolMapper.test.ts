@@ -43,7 +43,13 @@ describe("versjonsregel for symbolfiler", () => {
     expect(vinnere.get("hendelse_jernbaneulykke")?.fil).toBe("hendelse_jernbaneulykke_alt3_ub.svg");
     expect(vinnere.get("tiltak_vannslange")?.fil).toBe("tiltak_vannslange_alt8_ub.svg");
     expect(vinnere.get("ressurs_aggregat")?.fil).toBe("ressurs_aggregat_alt6_ub.svg");
-    expect(vinnere.get("hendelse_flom")?.fil).toBe("hendelse_flom_alt9 B.svg");
+  });
+
+  it("velger A-varianten når samme nummer finnes som både A og B", () => {
+    const vinnere = velgVinnere(SYMBOLFILER);
+    expect(vinnere.get("hendelse_flom")).toMatchObject({ fil: "hendelse_flom_alt9 A.svg" });
+    expect(vinnere.get("hendelse_flom")?.forkastet).toContain("hendelse_flom_alt9 B.svg");
+    expect(vinnere.get("hendelse_person_i_vann")?.fil).toBe("hendelse_person_i_vann_alt4 A.svg");
   });
 });
 

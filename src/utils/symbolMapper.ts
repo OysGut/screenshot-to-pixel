@@ -86,7 +86,7 @@ export interface Vinner {
   forkastet: string[];
 }
 
-/** Velger filen med høyeste nummerering for hvert grunnnavn. Ved likt nummer vinner høyeste bokstav. */
+/** Velger filen med høyeste nummerering for hvert grunnnavn. Finnes samme nummer som både «A» og «B», vinner «A». */
 export function velgVinnere(filer: readonly string[]): Map<string, Vinner> {
   const grupper = new Map<string, { fil: string; tolket: Filnavn }[]>();
   for (const fil of filer) {
@@ -96,7 +96,7 @@ export function velgVinnere(filer: readonly string[]): Map<string, Vinner> {
   const vinnere = new Map<string, Vinner>();
   for (const [grunnnavn, varianter] of grupper) {
     const sortert = [...varianter].sort(
-      (a, b) => b.tolket.nummer - a.tolket.nummer || b.tolket.bokstav.localeCompare(a.tolket.bokstav),
+      (a, b) => b.tolket.nummer - a.tolket.nummer || a.tolket.bokstav.localeCompare(b.tolket.bokstav),
     );
     const [første, ...resten] = sortert;
     if (første) vinnere.set(grunnnavn, { fil: første.fil, forkastet: resten.map((v) => v.fil) });
