@@ -20,6 +20,7 @@ import {
   type Stereotype,
 } from "@/data/schemaGraph";
 import { SKJEMAMERKNADER } from "@/data/skjemamerknader";
+import { brikkeverdi } from "@/lib/nabolag";
 import { SYMBOLOPPFØRINGER, SchemaSymbol } from "@/utils/symbolMapper";
 
 const STEREOTYPE_FAG: Record<Stereotype, string> = {
@@ -57,6 +58,39 @@ function fagtype(attributt: SchemaAttribute): string {
   return [type, antall, utledet].filter(Boolean).join(" · ");
 }
 
+/** Innholdet i sprettruten for en skjema-merknad. Brukes også av Nabolags-linsen. */
+export function Merknadsinnhold({ nummer }: { nummer: number }) {
+  const merknad = SKJEMAMERKNADER.find((m) => m.nummer === nummer);
+  if (!merknad) return null;
+  const kritisk = merknad.alvorlighet === "Kritisk";
+  return (
+    <>
+      <p className="mb-1 flex items-center gap-2">
+        <span
+          className={`rounded-sm px-1.5 py-px text-[10px] font-bold uppercase tracking-wider text-varsel-svart ${
+            kritisk ? "bg-prio-hoy" : "bg-varsel"
+          }`}
+        >
+          {merknad.alvorlighet}
+        </span>
+        <span className="font-mono text-[10px] text-muted-foreground">
+          Skjema-merknad {merknad.nummer} · {merknad.pakke}
+        </span>
+      </p>
+      <p className="text-[13px] font-semibold text-foreground">
+        <Kodetekst tekst={merknad.tittel} />
+      </p>
+      <p className="mt-1.5 text-muted-foreground">
+        <Kodetekst tekst={merknad.avvik} />
+      </p>
+      <p className="mt-1.5 text-foreground">
+        <span className="font-semibold">I prototypen: </span>
+        <Kodetekst tekst={merknad.håndtering} />
+      </p>
+    </>
+  );
+}
+
 function Merknadsikon({ nummer, liten }: { nummer: number; liten?: boolean }) {
   const merknad = SKJEMAMERKNADER.find((m) => m.nummer === nummer);
   if (!merknad) return null;
@@ -76,28 +110,7 @@ function Merknadsikon({ nummer, liten }: { nummer: number; liten?: boolean }) {
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-96 rounded-sm p-3 text-xs leading-relaxed">
-        <p className="mb-1 flex items-center gap-2">
-          <span
-            className={`rounded-sm px-1.5 py-px text-[10px] font-bold uppercase tracking-wider text-varsel-svart ${
-              kritisk ? "bg-prio-hoy" : "bg-varsel"
-            }`}
-          >
-            {merknad.alvorlighet}
-          </span>
-          <span className="font-mono text-[10px] text-muted-foreground">
-            Skjema-merknad {merknad.nummer} · {merknad.pakke}
-          </span>
-        </p>
-        <p className="text-[13px] font-semibold text-foreground">
-          <Kodetekst tekst={merknad.tittel} />
-        </p>
-        <p className="mt-1.5 text-muted-foreground">
-          <Kodetekst tekst={merknad.avvik} />
-        </p>
-        <p className="mt-1.5 text-foreground">
-          <span className="font-semibold">I prototypen: </span>
-          <Kodetekst tekst={merknad.håndtering} />
-        </p>
+        <Merknadsinnhold nummer={nummer} />
       </PopoverContent>
     </Popover>
   );
@@ -110,6 +123,8 @@ interface KlassekortProps {
   notasjon: NotationMode;
   antall: number | null;
   fokus: SchemaFocus | null;
+  /** Verdiene det valgte objektet har for egenskapene i klassen. null når objektet ikke er en forekomst. */
+  live: Record<string, unknown> | null;
   onFokus: (mål: Skjemamål) => void;
   onPakke: (navn: Diagramnavn) => void;
 }
@@ -124,6 +139,7 @@ export function Klassekort({
   notasjon,
   antall,
   fokus,
+  live,
   onFokus,
   onPakke,
 }: KlassekortProps) {
@@ -147,6 +163,7 @@ export function Klassekort({
     tittel: string,
     innhold: React.ReactNode,
     merknad?: number,
+    verdi?: string | null,
   ) => (
     <div key={nøkkel} className="relative" style={{ height: RADHØYDE }}>
       <button
@@ -158,6 +175,14 @@ export function Klassekort({
         className="gh-kort-rad"
       >
         {innhold}
+        {verdi && (
+          <code
+            data-testid={`live-${entitet.id}-${nøkkel}`}
+            className={`gh-kort-verdi ${merknad !== undefined ? "mr-4" : ""}`}
+          >
+            {verdi}
+          </code>
+        )}
         <Crosshair className="gh-kort-sikte" aria-hidden />
       </button>
       {merknad !== undefined && (
@@ -195,6 +220,7 @@ export function Klassekort({
         </span>
       ),
       x.schemaNoteId,
+      live ? brikkeverdi(live[x.nøkkel]) : null,
     ),
   );
 
@@ -242,6 +268,7 @@ export function Klassekort({
       aria-label={`${entitet.umlName}, ${STEREOTYPE_FAG[entitet.type].toLowerCase()}`}
       data-kort={entitet.id}
       data-aktiv={iFokus ? "" : undefined}
+      data-live={live ? "" : undefined}
       style={stil}
       className="gh-kort"
     >

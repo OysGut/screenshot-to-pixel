@@ -1,7 +1,9 @@
 import type * as GeoJSON from "geojson";
 import { useEffect, useState, type ReactNode } from "react";
 import { Check, Copy, MousePointerClick, PanelRightClose } from "lucide-react";
-import { SchemaSpotlight } from "@/components/SchemaSpotlight";
+import { SchemaSpotlight, type Røntgenmerke } from "@/components/SchemaSpotlight";
+import { finnEntitet } from "@/data/schemaGraph";
+import { egenskapsmål } from "@/lib/nabolag";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useSchemaExplorer } from "@/context/SchemaExplorerContext";
 import {
@@ -65,6 +67,29 @@ const UTLEDET: Record<string, readonly string[]> = {
 
 const RØNTGENANKER = "rontgen-identifikasjon";
 
+const IDENTIFIKASJONSMERKE: Røntgenmerke = {
+  tekst: "Fellesegenskaper.identifikasjon",
+  mål: { entityId: "Fellesegenskaper", attributeName: "identifikasjon" },
+};
+
+/** Betingede tiltaksfelt peker på restriksjonen som styrer dem; øvrige rader på egenskapen selv. */
+const TILTAKSRESTRIKSJON: Record<string, string> = {
+  typeFaresone: "Type faresone",
+  typeRute: "Type rute",
+  bevarÅsted: "Bevar åsted",
+};
+
+function feltmerke(klasse: string, nøkkel: string): Røntgenmerke | null {
+  const restriksjon = klasse === "Tiltakslokasjon" ? TILTAKSRESTRIKSJON[nøkkel] : undefined;
+  if (restriksjon)
+    return {
+      tekst: `Tiltakslokasjon {${restriksjon}}`,
+      mål: { entityId: "Tiltakslokasjon", constraintName: restriksjon },
+    };
+  const mål = egenskapsmål(klasse, nøkkel);
+  return mål ? { tekst: `${mål.entityId}.${mål.attributeName ?? nøkkel}`, mål, diskret: true } : null;
+}
+
 const RESSURSKLASSER = ["Transportmiddel", "Personell", "Drone", "Depot", "AnnenRessurs"];
 const HENDELSESKLASSER = [
   "Naturhendelse",
@@ -114,6 +139,7 @@ interface PanelProps extends Detaljprops {
 export function Inspeksjonspanel({ oppføring, onLukk, ...detaljprops }: PanelProps) {
   const symbol = oppføring ? nøkkelForObjekt(oppføring.klasse, oppføring.data) : null;
   const { schemaFocus, spotlightActive } = useSchemaExplorer();
+  const entitet = oppføring ? finnEntitet(oppføring.klasse) : undefined;
   const [fane, setFane] = useState("detaljer");
   /* Et fokus fra datamodellen åpner fanen der elementet vises. */
   useEffect(() => {
@@ -125,7 +151,16 @@ export function Inspeksjonspanel({ oppføring, onLukk, ...detaljprops }: PanelPr
       className="flex w-[380px] shrink-0 flex-col border-l border-border bg-panel"
       aria-label="Inspeksjon av valgt objekt"
     >
-      <SchemaSpotlight anchorId="inspeksjon-hode" label="Valgt objekt" className="gh-spotlight-inni">
+      <SchemaSpotlight
+        anchorId="inspeksjon-hode"
+        label="Valgt objekt"
+        className="gh-spotlight-inni"
+        xray={
+          entitet
+            ? { tekst: `${entitet.pakke}::${entitet.umlName}`, mål: { entityId: entitet.id } }
+            : null
+        }
+      >
       <div className="flex items-start gap-3 border-b border-border px-4 py-3">
         {symbol && <SchemaSymbol {...symbol} size={44} className="mt-1" />}
         <div className="min-w-0 flex-1">
@@ -424,7 +459,12 @@ function Detaljer({
 
       <Seksjon tittel="Egenskaper">
         {egne.map(([nøkkel, innhold]) => (
-          <SchemaSpotlight key={nøkkel} anchorId={`felt-${nøkkel}`} label={`Egenskapen ${nøkkel}`}>
+          <SchemaSpotlight
+            key={nøkkel}
+            anchorId={`felt-${nøkkel}`}
+            label={`Egenskapen ${nøkkel}`}
+            xray={feltmerke(klasse, nøkkel)}
+          >
             <Rad navn={nøkkel} utledet={utledede.includes(nøkkel)}>
               {verdi(nøkkel, innhold)}
             </Rad>
@@ -473,7 +513,12 @@ function Detaljer({
       )}
 
       {identifikasjon ? (
-        <SchemaSpotlight anchorId="fellesegenskaper" label="Fellesegenskaper" className="mt-5">
+        <SchemaSpotlight
+          anchorId="fellesegenskaper"
+          label="Fellesegenskaper"
+          className="mt-5"
+          xray={IDENTIFIKASJONSMERKE}
+        >
         <Seksjon tittel="Fellesegenskaper">
           <Rad navn="lokalId">
             <code className="break-all font-mono text-xs">{String(identifikasjon["lokalId"])}</code>
@@ -531,7 +576,14 @@ function AktørPerspektivMatrise({
 
   return (
     <section className="mb-5" aria-label="AktørPerspektiv">
-      <SchemaSpotlight anchorId="utledet-status" label="Utledet status">
+      <SchemaSpotlight
+        anchorId="utledet-status"
+        label="Utledet status"
+        xray={{
+          tekst: "Hendelse./prioritet · /kompleksitet",
+          mål: { entityId: "Hendelse", attributeName: "/prioritet" },
+        }}
+      >
       <div
         data-testid="utledet-status"
         style={fargevariabel(PRIORITETSFARGE[hendelse.prioritet])}
@@ -567,7 +619,15 @@ function AktørPerspektivMatrise({
       </div>
       </SchemaSpotlight>
 
-      <SchemaSpotlight anchorId="aktørperspektiv-matrise" label="AktørPerspektiv-matrisen" className="mt-2">
+      <SchemaSpotlight
+        anchorId="aktørperspektiv-matrise"
+        label="AktørPerspektiv-matrisen"
+        className="mt-4"
+        xray={{
+          tekst: "Hendelse.aktørPerspektiv [0..*]",
+          mål: { entityId: "Hendelse", attributeName: "aktørPerspektiv" },
+        }}
+      >
       <table className="w-full border-collapse text-left">
         <caption className="pb-1 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           <span className="font-mono normal-case tracking-normal">aktørPerspektiv</span> · endre for
@@ -659,7 +719,17 @@ function Referansesystemtillegg({ system }: { system: LokaltReferansesystem }) {
   const side = (kode: FargekodeBygg) => `var(${BYGGFARGE[kode].farge})`;
   return (
     <>
-      <SchemaSpotlight anchorId="referansesystem" label="Lokalt referansesystem">
+      <SchemaSpotlight
+        anchorId="referansesystem"
+        label="Lokalt referansesystem"
+        xray={{
+          tekst: "LokaltReferansesystem {XOR}",
+          mål: {
+            entityId: "LokaltReferansesystem",
+            constraintName: "Akkurat én av (rutenett, fargekodebygg)",
+          },
+        }}
+      >
       <Merknad>
         Restriksjon i skjemaet: Akkurat én av{" "}
         <code className="font-mono text-foreground">rutenett</code> eller{" "}
@@ -670,7 +740,12 @@ function Referansesystemtillegg({ system }: { system: LokaltReferansesystem }) {
       </SchemaSpotlight>
       {system.typeReferansesystem === "fargekodeBygg" && (
         <>
-          <SchemaSpotlight anchorId="fargekode-tegnforklaring" label="Tegnforklaring for fargekode bygg" className="mb-4">
+          <SchemaSpotlight
+            anchorId="fargekode-tegnforklaring"
+            label="Tegnforklaring for fargekode bygg"
+            className="mb-4"
+            xray={{ tekst: "«CodeList» FargekodeBygg", mål: { entityId: "FargekodeBygg" } }}
+          >
           <div className="flex items-center gap-4 rounded-sm border border-border bg-card px-3 py-3">
             <div
               aria-hidden
@@ -809,6 +884,7 @@ function Røntgenvisning({ oppføring }: { oppføring: Oppføring }) {
         anchorId={RØNTGENANKER}
         label="Identifikasjon i Røntgenvisning"
         className="flex min-h-0 flex-1 flex-col"
+        xray={IDENTIFIKASJONSMERKE}
       >
         <pre
           data-testid="rontgen-json"

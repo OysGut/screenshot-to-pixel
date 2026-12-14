@@ -1,3 +1,4 @@
+import { SchemaSpotlight } from "@/components/SchemaSpotlight";
 import { useState } from "react";
 import { AKTØR, TILGJENGELIGHET_HENDELSE, TILGJENGELIGHET_OPS, etikett } from "@/data/codelists";
 import { AKTØRFARGE, TILGJENGELIGHETSFARGE, ressurstype } from "@/lib/situasjonsbilde";
@@ -217,6 +218,12 @@ export function Ressursliste({
         </section>
       ))}
 
+      <SchemaSpotlight
+        anchorId="frie-ressurser"
+        label="Frie ressurser"
+        className="mt-2 pb-1"
+        xray={{ tekst: "Ressurs.hendelse [0..1]", mål: { entityId: "Ressurs" } }}
+      >
       <h2 className="px-4 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
         Frie ressurser
       </h2>
@@ -234,6 +241,7 @@ export function Ressursliste({
           Alle ressurser er tilordnet en hendelse.
         </p>
       )}
+      </SchemaSpotlight>
     </div>
   );
 }

@@ -14,12 +14,14 @@ import {
   diagramrektangler,
   omriss,
   relasjonslinjer,
+  sentrertPå,
   startutsnitt,
   tilpasset,
   zoomRundt,
   type Linjeende,
   type Utsnitt,
 } from "@/lib/skjemadiagram";
+import { arvekjede, liveverdier } from "@/lib/nabolag";
 import { antallInstanser } from "@/lib/skjemautforsker";
 import type { Scenario } from "@/types/geografiskeHendelser";
 
@@ -53,8 +55,15 @@ interface DiagramlerretProps {
 }
 
 export function Diagramlerret({ diagram, scenario }: DiagramlerretProps) {
-  const { schemaFocus, notationMode, showFellesegenskaper, focusFromModel, setActivePackage } =
-    useSchemaExplorer();
+  const {
+    schemaFocus,
+    notationMode,
+    showFellesegenskaper,
+    liveObject,
+    panTarget,
+    focusFromModel,
+    setActivePackage,
+  } = useSchemaExplorer();
   const lerret = useRef<HTMLDivElement>(null);
   const [størrelse, setStørrelse] = useState({ b: 0, h: 0 });
   const [utsnitt, setUtsnitt] = useState<Utsnitt>({ x: 0, y: 0, z: 1 });
@@ -102,6 +111,26 @@ export function Diagramlerret({ diagram, scenario }: DiagramlerretProps) {
     if (!automatisk.current || størrelse.b === 0) return;
     setUtsnitt(startutsnitt(rektangler, diagram.hovednode, størrelse.b, størrelse.h));
   }, [rektangler, diagram.hovednode, størrelse]);
+
+  /* Vei 1: modellen panorerer mykt til klassen som ble valgt i kart eller grensesnitt. */
+  const sistePan = useRef(0);
+  useEffect(() => {
+    if (!panTarget || panTarget.n === sistePan.current || størrelse.b === 0) return;
+    const klasse = rektangler.get(panTarget.entityId);
+    if (!klasse) return;
+    const medArv = panTarget.medSuperklasser
+      ? arvekjede(panTarget.entityId).flatMap((e) =>
+          e.id === "Fellesegenskaper" ? [] : (rektangler.get(e.id) ?? []),
+        )
+      : [];
+    const mål = medArv.length > 1 ? omriss(medArv) : klasse;
+    sistePan.current = panTarget.n;
+    automatisk.current = false;
+    setAnimer(true);
+    setUtsnitt((forrige) => sentrertPå(mål, størrelse.b, størrelse.h, forrige.z));
+    const tidtaker = window.setTimeout(() => setAnimer(false), 420);
+    return () => window.clearTimeout(tidtaker);
+  }, [panTarget, rektangler, størrelse]);
 
   const mykt = useCallback((neste: (forrige: Utsnitt) => Utsnitt) => {
     automatisk.current = false;
@@ -206,16 +235,17 @@ export function Diagramlerret({ diagram, scenario }: DiagramlerretProps) {
           transform: `translate(${utsnitt.x}px, ${utsnitt.y}px) scale(${utsnitt.z})`,
           transformOrigin: "0 0",
         }}
-        className={`absolute left-0 top-0 ${animer ? "transition-transform duration-300 ease-out" : ""}`}
+        className={`absolute left-0 top-0 ${animer ? "transition-transform duration-[400ms] ease-out" : ""}`}
       >
         <svg
           className="pointer-events-none absolute left-0 top-0 size-px overflow-visible"
           aria-hidden
         >
           {linjer.map((linje) => {
+            const ender = [linje.relasjon.fra, linje.relasjon.til];
             const aktiv =
-              schemaFocus?.entityId === linje.relasjon.fra ||
-              schemaFocus?.entityId === linje.relasjon.til;
+              (schemaFocus !== null && ender.includes(schemaFocus.entityId)) ||
+              (liveObject !== null && ender.includes(liveObject.entityId));
             return (
               <g
                 key={linje.nøkkel}
@@ -290,6 +320,7 @@ export function Diagramlerret({ diagram, scenario }: DiagramlerretProps) {
               notasjon={notationMode}
               antall={antallInstanser(scenario, entitet)}
               fokus={schemaFocus}
+              live={liveverdier(entitet, liveObject)}
               onFokus={focusFromModel}
               onPakke={setActivePackage}
             />

@@ -13,6 +13,8 @@ import {
   finnKodeverdi,
 } from "@/data/codelists";
 import { SCENARIOTID } from "@/data/ringerikeScenario";
+import { PAKKEFARGE, finnEntitet } from "@/data/schemaGraph";
+import { røntgenetikett } from "@/lib/nabolag";
 import {
   AKTØRFARGE,
   BYGGFARGE,
@@ -207,6 +209,8 @@ interface KartProps {
     beslektede: readonly string[];
     aktivId: string | null;
   } | null;
+  /** Skjema-røntgen: tekniske etiketter i svevetekstene og en UML-etikett ved valgt objekt. */
+  xray: boolean;
   onVelg: (id: string) => void;
   onZoom: (zoom: number) => void;
   onKartklikk: (posisjon: GeoJSON.Position) => void;
@@ -226,6 +230,7 @@ export default function Kart({
   autoGeneralisering,
   plassering,
   spotlight,
+  xray,
   onVelg,
   onZoom,
   onKartklikk,
@@ -431,7 +436,11 @@ export default function Kart({
     });
 
     const koble = (lag: L.Layer, id: string, tittel: string) => {
-      lag.bindTooltip(tittel, {
+      const teknisk = xray ? røntgenetikett(register.get(id)) : null;
+      const innhold = teknisk
+        ? `${esc(tittel)}<code class="gh-xray-tip">${esc(teknisk)}</code>`
+        : tittel;
+      lag.bindTooltip(innhold, {
         sticky: true,
         className: "gh-tooltip",
         direction: "top",
@@ -1180,6 +1189,25 @@ export default function Kart({
       navnemarkør.on("click", flyInn);
     }
 
+    /* Skjema-røntgen: én UML-etikett ved det valgte objektet, ikke over hele kartet. */
+    const valgt = xray && valgtId ? register.get(valgtId) : undefined;
+    const valgtEntitet = valgt ? finnEntitet(valgt.klasse) : undefined;
+    const [valgtGeometri] = valgt?.geometrier ?? [];
+    if (valgt && valgtEntitet && valgtGeometri) {
+      L.marker(midtpunkt(valgtGeometri), {
+        icon: L.divIcon({
+          className: "gh-ikon",
+          iconSize: [0, 0],
+          html: `<div class="gh-m gh-spot-treff"><div class="gh-xray-etikett" style="--pk:var(${
+            PAKKEFARGE[valgtEntitet.pakke]
+          })">«${valgtEntitet.type}» ${esc(valgtEntitet.umlName)}</div></div>`,
+        }),
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: 6000,
+      }).addTo(gruppe);
+    }
+
     /* Spotlight fra datamodellen: pulserende kontur rundt flater og linjer, ring rundt punkter. */
     for (const id of spotlight?.ider ?? []) {
       const oppføring = register.get(id);
@@ -1230,6 +1258,7 @@ export default function Kart({
     zoom,
     autoGeneralisering,
     spotlight,
+    xray,
   ]);
 
   return (

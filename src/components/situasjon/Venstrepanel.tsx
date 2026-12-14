@@ -155,6 +155,11 @@ export function Venstrepanel({
         </TabsList>
         <TabsContent value="hendelser" className="mt-0 min-h-0 flex-1 overflow-y-auto pb-3">
           <Seksjonstittel>{`Hendelser · ${perspektivnavn}`}</Seksjonstittel>
+          <SchemaSpotlight
+            anchorId="hendelsesliste"
+            label="Hendelseslisten"
+            xray={{ tekst: "SammensattHendelse ◇─ Hendelse", mål: { entityId: "SammensattHendelse" } }}
+          >
 
           {scenario.sammensatteHendelser.map((sammensatt) => {
             const id = sammensatt.identifikasjon.lokalId;
@@ -186,6 +191,7 @@ export function Venstrepanel({
           <ul className="mx-3 divide-y divide-border rounded-sm border border-border">
             {frittstående.map(hendelseskort)}
           </ul>
+          </SchemaSpotlight>
         </TabsContent>
         <TabsContent value="ressurser" className="mt-0 min-h-0 flex-1 overflow-y-auto pb-3">
           <Ressursliste
@@ -247,7 +253,18 @@ export function Venstrepanel({
           tittel="Lokale referansesystemer"
           antall={String(scenario.lokaleReferansesystemer.length)}
         >
-          <SchemaSpotlight anchorId="referansesystem-liste" label="Lokale referansesystemer" className="mx-3">
+          <SchemaSpotlight
+            anchorId="referansesystem-liste"
+            label="Lokale referansesystemer"
+            className="mx-3"
+            xray={{
+              tekst: "LokaltReferansesystem {XOR}",
+              mål: {
+                entityId: "LokaltReferansesystem",
+                constraintName: "Akkurat én av (rutenett, fargekodebygg)",
+              },
+            }}
+          >
           <ul className="divide-y divide-border rounded-sm border border-border">
             {scenario.lokaleReferansesystemer.map((system) => {
               const id = system.identifikasjon.lokalId;

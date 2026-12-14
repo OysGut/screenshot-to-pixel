@@ -5,16 +5,25 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type Dispatch,
   type SetStateAction,
 } from "react";
 import { ClientOnly, createFileRoute } from "@tanstack/react-router";
-import { PanelLeftClose, PanelLeftOpen, PanelRightOpen, Workflow } from "lucide-react";
+import {
+  ChevronUp,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightOpen,
+  ScanLine,
+  Workflow,
+} from "lucide-react";
 
 import { toast } from "sonner";
 
 import { SchemaModelExplorer } from "@/components/SchemaModelExplorer";
 import { Fokusbanner } from "@/components/schema/Fokusbanner";
+import { Nabolagslinse } from "@/components/schema/Nabolagslinse";
 import { Plasseringsbanner } from "@/components/registrering/Plasseringsbanner";
 import { Registreringsdialog } from "@/components/registrering/Registreringsdialog";
 import { useRegistrering } from "@/components/registrering/useRegistrering";
@@ -27,6 +36,7 @@ import { Venstrepanel } from "@/components/situasjon/Venstrepanel";
 import { Zoomstatus } from "@/components/situasjon/Zoomstatus";
 import { SchemaExplorerProvider, useSchemaExplorer } from "@/context/SchemaExplorerContext";
 import { SCENARIOTID, ringerikeScenario } from "@/data/ringerikeScenario";
+import { PAKKEFARGE } from "@/data/schemaGraph";
 import {
   ALLE_LAG_PÅ,
   BAKGRUNNSKART,
@@ -34,6 +44,7 @@ import {
   type BakgrunnId,
   type Lagvalg,
   type Perspektiv,
+  type Register,
 } from "@/lib/situasjonsbilde";
 import { kartmål, lagFor, tidsstegFor } from "@/lib/skjemautforsker";
 import {
@@ -83,12 +94,22 @@ const Kartlaster = () => (
 
 function Situasjonsbilde() {
   const [scenario, setScenario] = useState(ringerikeScenario);
+  const [valgtId, setValgtId] = useState<string | null>(null);
+  const register = useMemo(() => byggRegister(scenario), [scenario]);
   return (
-    <SchemaExplorerProvider scenario={scenario}>
-      <Løsning scenario={scenario} setScenario={setScenario} />
+    <SchemaExplorerProvider scenario={scenario} register={register} selectedId={valgtId}>
+      <Løsning
+        scenario={scenario}
+        setScenario={setScenario}
+        register={register}
+        valgtId={valgtId}
+        setValgtId={setValgtId}
+      />
     </SchemaExplorerProvider>
   );
 }
+
+const PAKKENØKKEL = ["Hendelser", "Hendelsesrelatert", "Ressurser", "Tiltak", "Kontekst"] as const;
 
 const kartknapp =
   "flex items-center gap-2 rounded-sm border border-border bg-panel px-3 py-1.5 text-xs font-semibold text-foreground shadow-lg hover:border-primary focus-visible:outline-2 focus-visible:outline-ring";
@@ -96,17 +117,21 @@ const kartknapp =
 function Løsning({
   scenario,
   setScenario,
+  register,
+  valgtId,
+  setValgtId,
 }: {
   scenario: Scenario;
   setScenario: Dispatch<SetStateAction<Scenario>>;
+  register: Register;
+  valgtId: string | null;
+  setValgtId: Dispatch<SetStateAction<string | null>>;
 }) {
-  const register = useMemo(() => byggRegister(scenario), [scenario]);
   const antallAvvik = useMemo(() => validerScenario(scenario).length, [scenario]);
 
   const [perspektiv, setPerspektiv] = useState<Perspektiv>("felles");
   const [lag, setLag] = useState<Lagvalg>(ALLE_LAG_PÅ);
   const [bakgrunn, setBakgrunn] = useState<BakgrunnId>("graatone");
-  const [valgtId, setValgtId] = useState<string | null>(null);
   const [aktivHendelseId, setAktivHendelseId] = useState<string | null>(null);
   const [fokus, setFokus] = useState<{ id: string; n: number } | null>(null);
   const [panelÅpent, setPanelÅpent] = useState(true);
@@ -218,7 +243,13 @@ function Løsning({
     matchingInstanceIds,
     activeInstanceId,
     spotlightActive,
+    xrayMode,
   } = useSchemaExplorer();
+  const [linseMinimert, setLinseMinimert] = useState(false);
+  const [linsehøyde, setLinsehøyde] = useState(0);
+  /* Linsen hører til røntgen uten åpen modell; da viker tidslinjen plass så de aldri overlapper. */
+  const linseMulig = xrayMode && modelViewMode === "closed" && !plassering;
+  const visLinse = linseMulig && !linseMinimert;
   const [listerISplit, setListerISplit] = useState(false);
   const visLister = modelViewMode === "closed" || listerISplit;
 
@@ -238,7 +269,7 @@ function Løsning({
   useEffect(() => {
     const byttet = forrigeModus.current !== modelViewMode;
     forrigeModus.current = modelViewMode;
-    if (!schemaFocus || modelViewMode !== "split") return;
+    if (schemaFocus?.source !== "model" || modelViewMode !== "split") return;
     const tenn = () => {
       const lagPå = lagFor(register, matchingInstanceIds);
       const steg = activeInstanceId ? tidsstegFor(register, activeInstanceId) : null;
@@ -280,6 +311,7 @@ function Løsning({
         onRegistrer={registrering.åpne}
       />
       <Registreringsdialog reg={registrering} scenario={scenario} />
+      {xrayMode && <div className="gh-xray-kant" aria-hidden />}
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 overflow-hidden" inert={modelViewMode === "fullscreen"}>
           {visLister && (
@@ -298,7 +330,14 @@ function Løsning({
             />
           )}
 
-          <main className="relative isolate min-w-0 flex-1">
+          <main
+            style={
+              visLinse && linsehøyde > 0
+                ? ({ "--kartbunn": `${linsehøyde + 22}px` } as CSSProperties)
+                : undefined
+            }
+            className="relative isolate min-w-0 flex-1"
+          >
             <ClientOnly fallback={<Kartlaster />}>
               <Suspense fallback={<Kartlaster />}>
                 <Kart
@@ -319,6 +358,7 @@ function Løsning({
                       : null
                   }
                   spotlight={spotlight}
+                  xray={xrayMode}
                   onVelg={velg}
                   onZoom={setZoom}
                   onKartklikk={registrering.kartklikk}
@@ -327,6 +367,28 @@ function Løsning({
             </ClientOnly>
 
             <div className="pointer-events-none absolute inset-x-3 top-3 z-[1000] flex flex-col items-start gap-2 *:pointer-events-auto">
+              {xrayMode && (
+                <section aria-label="Skjema-røntgen" role="status" className="gh-xray-banner">
+                  <p className="min-w-0">
+                    <ScanLine className="mr-1.5 inline size-3.5 text-(--spot)" aria-hidden />
+                    <span className="font-bold text-(--spot)">Skjema-røntgen AKTIV</span> · Klikk på
+                    kartobjekter eller blå/pakkefargede skjemamerker for å utforske modellen · Trykk{" "}
+                    <kbd className="rounded-sm border border-foreground/30 px-1 font-mono">X</kbd>{" "}
+                    for å avslutte
+                  </p>
+                  <ul aria-label="Pakkefarger" className="flex flex-wrap gap-x-2.5 gap-y-0.5">
+                    {PAKKENØKKEL.map((pakke) => (
+                      <li key={pakke} className="flex items-center gap-1 font-mono text-[10px]">
+                        <span
+                          style={{ background: `var(${PAKKEFARGE[pakke]})` }}
+                          className="size-2 rounded-full"
+                        />
+                        {pakke}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
               <Fokusbanner
                 onTest={(mål) => {
                   registrering.setFane(mål);
@@ -380,29 +442,39 @@ function Løsning({
                   </div>
                   <Tegnforklaring scenario={scenario} />
                   <Skjemamerknader />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setModelViewMode(modelViewMode === "closed" ? "split" : "closed")
-                    }
-                    aria-pressed={modelViewMode !== "closed"}
-                    className={kartknapp}
-                  >
-                    <Workflow className="size-4 text-(--spot)" aria-hidden />
-                    Datamodell
-                  </button>
                 </div>
               )}
               <Zoomstatus zoom={zoom} auto={autoGeneralisering} onAuto={setAutoGeneralisering} />
             </div>
 
-            <Tidslinje
-              tidssteg={tidssteg}
-              spiller={spiller}
-              framskrivningPå={lag.framskrivning}
-              onTidssteg={velgTidssteg}
-              onSpill={spill}
-            />
+            {visLinse ? (
+              <Nabolagslinse
+                scenario={scenario}
+                register={register}
+                onVelg={velgOgFokuser}
+                onMinimer={() => setLinseMinimert(true)}
+                onHøyde={setLinsehøyde}
+              />
+            ) : (
+              <Tidslinje
+                tidssteg={tidssteg}
+                spiller={spiller}
+                framskrivningPå={lag.framskrivning}
+                onTidssteg={velgTidssteg}
+                onSpill={spill}
+              />
+            )}
+            {linseMulig && linseMinimert && (
+              <button
+                type="button"
+                onClick={() => setLinseMinimert(false)}
+                title="Vis Nabolags-linsen i stedet for tidslinjen"
+                className="gh-linse-flik absolute bottom-[70px] left-1/2 z-[1000] flex -translate-x-1/2 items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <ChevronUp className="size-3.5 text-(--spot)" aria-hidden />
+                Nabolags-linse
+              </button>
+            )}
 
             {!panelÅpent && (
               <button

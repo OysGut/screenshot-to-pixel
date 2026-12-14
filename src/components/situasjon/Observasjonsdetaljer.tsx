@@ -37,7 +37,14 @@ function Kildeboks({
 }) {
   const kilde = observasjonskilde(scenario, observasjon);
   return (
-    <SchemaSpotlight anchorId="xor-kilde" label="Kilden til observasjonen">
+    <SchemaSpotlight
+      anchorId="xor-kilde"
+      label="Kilden til observasjonen"
+      xray={{
+        tekst: "Observasjon {XOR}",
+        mål: { entityId: "Observasjon", constraintName: "Enten Ressurs eller Observatør" },
+      }}
+    >
     <div className="rounded-sm border border-border bg-background px-2 py-1.5">
       <p className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span className="text-xs font-semibold text-foreground">
@@ -195,7 +202,14 @@ export function Objekttillegg({
   const styrendeKilde = styrende ? observasjonskilde(scenario, styrende) : null;
   return (
     <div className="mb-5 space-y-5">
-      <SchemaSpotlight anchorId="utledet-posisjon" label="Utledet posisjon">
+      <SchemaSpotlight
+        anchorId="utledet-posisjon"
+        label="Utledet posisjon"
+        xray={{
+          tekst: "Objekt./posisjon · /posisjonskvalitet",
+          mål: { entityId: "Objekt", attributeName: "/posisjonskvalitet" },
+        }}
+      >
       <section
         aria-label="Utledet posisjon og kvalitet"
         data-testid="utledet-posisjon"
@@ -260,7 +274,12 @@ export function Objektgruppetillegg({
     gruppe.objektIds.includes(o.identifikasjon.lokalId),
   );
   return (
-    <SchemaSpotlight anchorId="objektgruppe-kort" label="Objektgruppen" className="mb-5">
+    <SchemaSpotlight
+      anchorId="objektgruppe-kort"
+      label="Objektgruppen"
+      className="mb-5"
+      xray={{ tekst: "Objektgruppe ◇─ Objekt", mål: { entityId: "Objektgruppe" } }}
+    >
       <Merknad>
         Grupperingsmekanisme: «Et objekt kan inngå i flere objektgrupper samtidig», og en
         objektgruppe samler objekter som hører sammen i hendelsen.

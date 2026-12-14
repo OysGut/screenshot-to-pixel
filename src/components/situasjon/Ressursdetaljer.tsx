@@ -100,7 +100,11 @@ export function Ressurstillegg({
       <section aria-label="Dobbel tilgjengelighet">
         <Tilleggstittel>Dobbel tilgjengelighet</Tilleggstittel>
         <div className="grid grid-cols-2 gap-2">
-          <SchemaSpotlight anchorId="tilgjengelighet-ops" label="Operasjonssentral-kortet">
+          <SchemaSpotlight
+            anchorId="tilgjengelighet-ops"
+            label="Operasjonssentral-kortet"
+            xray={{ tekst: "TilgjengelighetOps", mål: { entityId: "Ressurs", attributeName: "tilgjengelighetOps" } }}
+          >
           <Tilgjengelighetsboks
             rolle="Operasjonssentralen"
             attributt="tilgjengelighetOps"
@@ -111,7 +115,11 @@ export function Ressurstillegg({
             }
           />
           </SchemaSpotlight>
-          <SchemaSpotlight anchorId="tilgjengelighet-hendelse" label="Innsatsleder-kortet">
+          <SchemaSpotlight
+            anchorId="tilgjengelighet-hendelse"
+            label="Innsatsleder-kortet"
+            xray={{ tekst: "TilgjengelighetHendelse", mål: { entityId: "Ressurs", attributeName: "tilgjengelighetHendelse" } }}
+          >
           <Tilgjengelighetsboks
             rolle="Innsatsleder på stedet"
             attributt="tilgjengelighetHendelse"
@@ -241,7 +249,11 @@ export function Ressurstillegg({
                     <Ingen />
                   )}
                 </Relasjon>
-                <SchemaSpotlight anchorId="drone-synsfelt" label="Synsfeltet til dronen">
+                <SchemaSpotlight
+                  anchorId="drone-synsfelt"
+                  label="Synsfeltet til dronen"
+                  xray={{ tekst: "Drone.synsfelt : GM_Surface", mål: { entityId: "Drone", attributeName: "synsfelt" } }}
+                >
                 <Relasjon navn="synsfelt">
                   {ressurs.synsfelt ? (
                     <button

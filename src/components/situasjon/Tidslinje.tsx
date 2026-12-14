@@ -28,7 +28,12 @@ export function Tidslinje({ tidssteg, spiller, framskrivningPå, onTidssteg, onS
         {spiller ? "Pause" : "Spill av"}
       </button>
 
-      <SchemaSpotlight anchorId="tidslinje" label="Tidslinjen" className="flex min-w-0 flex-1">
+      <SchemaSpotlight
+        anchorId="tidslinje"
+        label="Tidslinjen"
+        className="flex min-w-0 flex-1"
+        xray={{ tekst: "Skadested ➔ FramskrevetSkadested", mål: { entityId: "FramskrevetSkadested" } }}
+      >
       <div role="radiogroup" aria-label="Tidssteg" className="grid min-w-0 flex-1 grid-cols-4 gap-1">
         {TIDSSTEG.map((steg) => {
           const aktiv = steg.id === tidssteg;

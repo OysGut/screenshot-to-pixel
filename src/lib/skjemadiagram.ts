@@ -107,6 +107,16 @@ export function startutsnitt(
   };
 }
 
+/** Utsnittet som legger en klasse midt i lerretet, på en skala der egenskapene kan leses. */
+export function sentrertPå(mål: Rektangel, bredde: number, høyde: number, zoom: number): Utsnitt {
+  const ønsket = Math.min(1, Math.max(zoom, 0.8));
+  const passer = Math.min((bredde - 64) / mål.b, (høyde - 64) / mål.h);
+  const z = passer < ønsket ? Math.max(0.55, passer) : ønsket;
+  /* Høye klasser forankres i toppen, slik at navnet og de første egenskapene alltid er synlige. */
+  const y = mål.h * z > høyde - 48 ? 24 - mål.y * z : høyde / 2 - (mål.y + mål.h / 2) * z;
+  return { x: bredde / 2 - (mål.x + mål.b / 2) * z, y, z };
+}
+
 /** Zoomer rundt et punkt i lerretet, slik at innholdet under punktet ligger i ro. */
 export function zoomRundt(utsnitt: Utsnitt, punkt: Punkt, nyZoom: number): Utsnitt {
   const z = begrensZoom(nyZoom);

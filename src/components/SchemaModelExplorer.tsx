@@ -14,7 +14,7 @@ import {
   type ModelViewMode,
   type NotationMode,
 } from "@/context/SchemaExplorerContext";
-import { DIAGRAMFARGE, DIAGRAMNAVN, elementinfo, finnDiagram, fokussti } from "@/data/schemaGraph";
+import { DIAGRAMFARGE, DIAGRAMNAVN, elementinfo, finnDiagram, finnEntitet, fokussti } from "@/data/schemaGraph";
 import { eksempelFor } from "@/lib/skjemautforsker";
 import type { Register } from "@/lib/situasjonsbilde";
 import type { Scenario } from "@/types/geografiskeHendelser";
@@ -41,6 +41,8 @@ function Kontekststripe({ scenario, register }: { scenario: Scenario; register: 
     activeInstanceId,
     modelViewMode,
     setModelViewMode,
+    liveObject,
+    focusFromModel,
     clearSchemaFocus,
   } = useSchemaExplorer();
   const info = schemaFocus ? elementinfo(schemaFocus) : null;
@@ -49,8 +51,18 @@ function Kontekststripe({ scenario, register }: { scenario: Scenario; register: 
     return (
       <footer className="flex shrink-0 items-center gap-2 border-t border-foreground/10 bg-panel/70 px-4 py-2.5 text-xs text-muted-foreground backdrop-blur-md">
         <Crosshair className="size-3.5 shrink-0 text-(--spot)" aria-hidden />
-        Klikk på en klasse, egenskap, restriksjon eller kodeverdi for å se hvor den brukes i kartet
-        og løsningen.
+        {liveObject ? (
+          <p data-testid="live-objekt" className="min-w-0">
+            Valgt i løsningen:{" "}
+            <span className="font-semibold text-foreground">{liveObject.tittel}</span>{" "}
+            <code className="font-mono text-(--spot)">
+              {finnEntitet(liveObject.entityId)?.pakke}::{liveObject.entityId}
+            </code>{" "}
+            – verdiene vises live på radene i boksene.
+          </p>
+        ) : (
+          "Klikk på en klasse, egenskap, restriksjon eller kodeverdi for å se hvor den brukes i kartet og løsningen."
+        )}
       </footer>
     );
   }
@@ -101,7 +113,10 @@ function Kontekststripe({ scenario, register }: { scenario: Scenario; register: 
         {modelViewMode === "fullscreen" && (
           <button
             type="button"
-            onClick={() => setModelViewMode("split")}
+            onClick={() => {
+              setModelViewMode("split");
+              focusFromModel(schemaFocus);
+            }}
             className="gh-glodknapp flex shrink-0 items-center gap-1.5 self-center rounded-md px-3 py-2 text-xs font-bold"
           >
             Vis hvor dette brukes (50/50 Split)

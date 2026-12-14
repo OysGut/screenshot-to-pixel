@@ -1,5 +1,23 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import { ankerFor, type Diagramnavn, type Skjemamål } from "@/data/schemaGraph";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  ankerFor,
+  finnDiagram,
+  finnEntitet,
+  hjemmediagram,
+  type Diagramnavn,
+  type Skjemamål,
+} from "@/data/schemaGraph";
+import { liveobjekt, type Liveobjekt } from "@/lib/nabolag";
+import type { Register } from "@/lib/situasjonsbilde";
 import { treffFor } from "@/lib/skjemautforsker";
 import type { Scenario } from "@/types/geografiskeHendelser";
 
@@ -17,6 +35,14 @@ export interface SchemaFocus {
   activeInstanceIndex: number;
 }
 
+/** Ber diagrammet panorere til en klasse. n øker for hver forespørsel, også til samme klasse. */
+export interface PanTarget {
+  entityId: string;
+  /** Ta med superklassene i utsnittet, slik at arvede verdier også er synlige. */
+  medSuperklasser: boolean;
+  n: number;
+}
+
 interface SchemaExplorerValue {
   modelViewMode: ModelViewMode;
   setModelViewMode: (mode: ModelViewMode) => void;
@@ -32,9 +58,16 @@ interface SchemaExplorerValue {
   /** Objektene i scenarioet som fokuset peker på, i rekkefølgen de blas gjennom. */
   matchingInstanceIds: readonly string[];
   activeInstanceId: string | null;
-  /** Fokuset slår bare ut i kart og paneler når de er synlige ved siden av modellen. */
+  /** Fokus fra modellen slår ut i kart og paneler når de er synlige ved siden av modellen. */
   spotlightActive: boolean;
+  /** Objektet som er valgt i kartet eller panelene, med kjøretidsverdiene sine. */
+  liveObject: Liveobjekt | null;
+  panTarget: PanTarget | null;
   focusFromModel: (mål: Skjemamål) => void;
+  /** Fokus fra et skjemamerke i grensesnittet: modellen viser elementet, kartet står i ro. */
+  focusFromUI: (mål: Skjemamål) => void;
+  /** Åpner modellen på elementet som er i fokus, eller på klassen til valgt objekt. */
+  openModelAt: (mode: "split" | "fullscreen", mål?: Skjemamål) => void;
   clearSchemaFocus: () => void;
   nextMatchingInstance: () => void;
   prevMatchingInstance: () => void;
@@ -42,11 +75,17 @@ interface SchemaExplorerValue {
 
 const SchemaExplorerContext = createContext<SchemaExplorerValue | null>(null);
 
+const SKRIVEFELT = "input, textarea, select, [contenteditable='true'], [role='textbox']";
+
 export function SchemaExplorerProvider({
   scenario,
+  register,
+  selectedId,
   children,
 }: {
   scenario: Scenario;
+  register: Register;
+  selectedId: string | null;
   children: ReactNode;
 }) {
   const [modelViewMode, setModelViewMode] = useState<ModelViewMode>("closed");
@@ -55,22 +94,92 @@ export function SchemaExplorerProvider({
   const [notationMode, setNotationMode] = useState<NotationMode>("uml");
   const [showFellesegenskaper, setShowFellesegenskaper] = useState(false);
   const [schemaFocus, setSchemaFocus] = useState<SchemaFocus | null>(null);
+  const [panTarget, setPanTarget] = useState<PanTarget | null>(null);
+
+  const liveObject = useMemo(
+    () => (selectedId ? liveobjekt(register.get(selectedId)) : null),
+    [register, selectedId],
+  );
 
   const matchingInstanceIds = useMemo(
     () => (schemaFocus ? treffFor(scenario, schemaFocus).map((i) => i.id) : []),
     [scenario, schemaFocus],
   );
   const antall = matchingInstanceIds.length;
-  const activeInstanceId =
-    schemaFocus && antall > 0
-      ? (matchingInstanceIds[Math.min(schemaFocus.activeInstanceIndex, antall - 1)] ?? null)
-      : null;
+  /* Et fokus fra grensesnittet følger objektet brukeren allerede ser på. */
+  const activeInstanceId = !schemaFocus
+    ? null
+    : schemaFocus.source !== "model" && selectedId && matchingInstanceIds.includes(selectedId)
+      ? selectedId
+      : antall > 0
+        ? (matchingInstanceIds[Math.min(schemaFocus.activeInstanceIndex, antall - 1)] ?? null)
+        : null;
+
+  /* Hurtigtasten X veksler røntgen, unntatt når brukeren skriver i et felt. */
+  useEffect(() => {
+    const vedTast = (hendelse: KeyboardEvent) => {
+      if (hendelse.key.toLowerCase() !== "x" || hendelse.repeat) return;
+      if (hendelse.ctrlKey || hendelse.metaKey || hendelse.altKey) return;
+      if (hendelse.target instanceof Element && hendelse.target.closest(SKRIVEFELT)) return;
+      setXrayMode((på) => !på);
+    };
+    window.addEventListener("keydown", vedTast);
+    return () => window.removeEventListener("keydown", vedTast);
+  }, []);
+
+  const pakke = useRef(activePackage);
+  pakke.current = activePackage;
+
+  /** Bytter til fanen der klassen vises med egenskapene sine, og ber diagrammet panorere dit. */
+  const visKlasse = useCallback((entityId: string, medSuperklasser = false) => {
+    const entitet = finnEntitet(entityId);
+    if (!entitet) return;
+    const vistFullt = finnDiagram(pakke.current).noder.some(
+      (node) => node.id === entityId && !node.kompakt && !node.felles,
+    );
+    if (!vistFullt) {
+      if (entitet.pakke === "Fellesegenskaper") setShowFellesegenskaper(true);
+      else setActivePackage(hjemmediagram(entitet));
+    }
+    setPanTarget((forrige) => ({ entityId, medSuperklasser, n: (forrige?.n ?? 0) + 1 }));
+  }, []);
 
   const focusFromModel = useCallback((mål: Skjemamål) => {
     setSchemaFocus({ ...mål, uiAnchor: ankerFor(mål), source: "model", activeInstanceIndex: 0 });
   }, []);
 
+  const focusFromUI = useCallback(
+    (mål: Skjemamål) => {
+      setSchemaFocus({ ...mål, uiAnchor: ankerFor(mål), source: "ui", activeInstanceIndex: 0 });
+      visKlasse(mål.entityId);
+    },
+    [visKlasse],
+  );
+
   const clearSchemaFocus = useCallback(() => setSchemaFocus(null), []);
+
+  /* Vei 1: et nytt valg i kart eller paneler flytter modellen til klassen objektet tilhører. */
+  const tilstand = useRef({ schemaFocus, activeInstanceId });
+  tilstand.current = { schemaFocus, activeInstanceId };
+  const liveId = liveObject?.id ?? null;
+  const liveKlasse = liveObject?.entityId ?? null;
+  const åpen = modelViewMode !== "closed";
+  useEffect(() => {
+    if (!liveId || !liveKlasse) return;
+    const { schemaFocus: fokus, activeInstanceId: aktiv } = tilstand.current;
+    /* Valget kom fra et fokus i modellen: modellen skal bli stående der brukeren klikket. */
+    if (fokus?.source === "model" && aktiv === liveId) return;
+    if (fokus && fokus.source !== "model") setSchemaFocus(null);
+    if (åpen) visKlasse(liveKlasse, true);
+  }, [liveId, liveKlasse, åpen, visKlasse]);
+
+  const openModelAt = useCallback(
+    (mode: "split" | "fullscreen", mål?: Skjemamål) => {
+      setModelViewMode(mode);
+      if (mål) focusFromUI(mål);
+    },
+    [focusFromUI],
+  );
 
   const bla = useCallback(
     (steg: number) =>
@@ -103,8 +212,12 @@ export function SchemaExplorerProvider({
       schemaFocus,
       matchingInstanceIds,
       activeInstanceId,
-      spotlightActive: schemaFocus !== null && modelViewMode === "split",
+      spotlightActive: schemaFocus?.source === "model" && modelViewMode === "split",
+      liveObject,
+      panTarget,
       focusFromModel,
+      focusFromUI,
+      openModelAt,
       clearSchemaFocus,
       nextMatchingInstance,
       prevMatchingInstance,
@@ -118,7 +231,11 @@ export function SchemaExplorerProvider({
       schemaFocus,
       matchingInstanceIds,
       activeInstanceId,
+      liveObject,
+      panTarget,
       focusFromModel,
+      focusFromUI,
+      openModelAt,
       clearSchemaFocus,
       nextMatchingInstance,
       prevMatchingInstance,

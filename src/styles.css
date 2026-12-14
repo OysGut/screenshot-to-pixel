@@ -356,8 +356,9 @@
   pointer-events: none;
 }
 
-.leaflet-bottom {
-  bottom: 68px;
+.leaflet-container .leaflet-bottom {
+  bottom: var(--kartbunn, 68px);
+  transition: bottom 0.25s ease-out;
 }
 
 .gh-valgt > :first-child:not(.gh-sym) {
@@ -1053,4 +1054,249 @@
   .gh-glodknapp {
     animation: none;
   }
+}
+
+/* ───────────── Skjema-røntgen ───────────── */
+
+.gh-xray-kant {
+  position: relative;
+  z-index: 30;
+  flex-shrink: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--spot) 18%, var(--spot) 82%, transparent);
+  box-shadow: 0 0 14px 1px var(--spot);
+}
+
+.gh-xray-knapp {
+  box-shadow: 0 0 18px color-mix(in oklch, var(--spot) 60%, transparent);
+}
+
+.gh-xray-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  max-width: 100%;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in oklch, var(--spot) 50%, transparent);
+  border-radius: 6px;
+  background: oklch(0.16 0.03 235 / 82%);
+  backdrop-filter: blur(10px);
+  color: var(--foreground);
+  font-size: 11.5px;
+  line-height: 1.45;
+  box-shadow: 0 6px 22px oklch(0 0 0 / 45%);
+}
+
+/* Stiplet pakkefarget kontur og klikkbar UML-mikrochip på steder i grensesnittet. */
+[data-xray] {
+  border-radius: 3px;
+  outline: 1px dashed color-mix(in oklch, var(--pk) 75%, transparent);
+  outline-offset: 2px;
+}
+
+[data-xray="diskret"] {
+  outline-color: transparent;
+}
+
+[data-xray="diskret"]:hover,
+[data-xray-fokus] {
+  outline-color: var(--pk);
+}
+
+[data-xray-fokus] {
+  outline-style: solid;
+  box-shadow: 0 0 16px color-mix(in oklch, var(--pk) 45%, transparent);
+}
+
+.gh-xray-chip {
+  position: absolute;
+  top: -9px;
+  right: 4px;
+  z-index: 7;
+  max-width: calc(100% - 8px);
+  overflow: hidden;
+  padding: 0 5px;
+  border: 1px solid var(--pk);
+  border-radius: 3px;
+  background: color-mix(in oklch, var(--pk) 22%, oklch(0.14 0.02 250));
+  color: oklch(0.97 0.01 250);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 8px oklch(0 0 0 / 45%);
+  transition:
+    background 0.15s,
+    box-shadow 0.15s;
+}
+
+.gh-xray-chip:hover,
+.gh-xray-chip:focus-visible,
+[data-xray-fokus] > .gh-xray-chip {
+  background: var(--pk);
+  color: oklch(0.14 0.02 250);
+  box-shadow: 0 0 14px var(--pk);
+  outline: none;
+}
+
+[data-xray="diskret"] > .gh-xray-chip {
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-xray="diskret"]:hover > .gh-xray-chip,
+[data-xray="diskret"]:focus-within > .gh-xray-chip,
+[data-xray-fokus] > .gh-xray-chip {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.gh-spotlight-inni > .gh-xray-chip {
+  top: 3px;
+}
+
+.gh-xray-tip {
+  display: block;
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 1px solid color-mix(in oklch, var(--spot) 40%, transparent);
+  color: var(--spot);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.gh-xray-etikett {
+  transform: translateY(-46px);
+  padding: 1px 6px;
+  border: 1px solid var(--pk);
+  border-radius: 3px;
+  background: color-mix(in oklch, var(--pk) 24%, oklch(0.13 0.02 250 / 94%));
+  color: oklch(0.98 0.01 250);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 0 12px color-mix(in oklch, var(--pk) 55%, transparent);
+  pointer-events: none;
+}
+
+/* Live verdi fra valgt objekt, høyrestilt på attributtraden. */
+.gh-kort-verdi {
+  flex-shrink: 0;
+  max-width: 46%;
+  margin-left: auto;
+  overflow: hidden;
+  padding: 0 5px;
+  border: 1px solid color-mix(in oklch, var(--json-tekst) 45%, transparent);
+  border-radius: 3px;
+  background: color-mix(in oklch, var(--json-tekst) 14%, transparent);
+  color: var(--json-tekst);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: gh-verdi-inn 0.35s ease-out;
+}
+
+@keyframes gh-verdi-inn {
+  from {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+}
+
+.gh-kort[data-live] {
+  border-color: var(--pk);
+  box-shadow:
+    0 0 0 1.5px var(--pk),
+    0 0 40px color-mix(in oklch, var(--pk) 50%, transparent),
+    0 10px 30px oklch(0 0 0 / 45%);
+}
+
+/* ───────────── Live Nabolags-linse ───────────── */
+
+.gh-linse {
+  position: absolute;
+  inset-inline: 12px;
+  bottom: 12px;
+  z-index: 1000;
+  max-width: 1080px;
+  margin-inline: auto;
+  border: 1px solid color-mix(in oklch, var(--pk, var(--spot)) 45%, oklch(1 0 0 / 14%));
+  border-radius: 10px;
+  background: linear-gradient(180deg, oklch(0.2 0.03 245 / 86%), oklch(0.15 0.025 250 / 92%));
+  backdrop-filter: blur(14px);
+  box-shadow:
+    0 16px 40px oklch(0 0 0 / 55%),
+    0 0 26px color-mix(in oklch, var(--pk, var(--spot)) 22%, transparent),
+    inset 0 1px 0 oklch(1 0 0 / 8%);
+  animation: gh-linse-inn 0.3s ease-out;
+}
+
+@keyframes gh-linse-inn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+.gh-linse-kort {
+  min-width: 0;
+  padding: 7px 10px 8px;
+  border: 1px solid var(--pk);
+  border-top-width: 3px;
+  border-radius: 7px;
+  background: color-mix(in oklch, var(--pk) 10%, oklch(0.2 0.024 255 / 90%));
+  box-shadow: 0 0 22px color-mix(in oklch, var(--pk) 30%, transparent);
+}
+
+.gh-linse-nabo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 3px 8px;
+  border: 1px solid oklch(1 0 0 / 12%);
+  border-left: 2px solid var(--pk);
+  border-radius: 4px;
+  background: oklch(1 0 0 / 4%);
+  text-align: left;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.gh-linse-nabo:hover,
+.gh-linse-nabo:focus-visible {
+  border-color: var(--pk);
+  background: color-mix(in oklch, var(--pk) 16%, transparent);
+  outline: none;
+}
+
+.gh-linse-flik {
+  border: 1px solid color-mix(in oklch, var(--spot) 55%, transparent);
+  background: oklch(0.17 0.02 240 / 92%);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 18px oklch(0 0 0 / 45%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gh-kort-verdi,
+  .gh-linse {
+    animation: none;
+  }
+}
+
+/* Tidslinjen har tekst helt opp til kanten, så merket legges over den. */
+[data-schema-anchor="tidslinje"] > .gh-xray-chip {
+  top: -20px;
 }
