@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 651 651">
+  <!-- Generator: Adobe Illustrator 29.3.0, SVG Export Plug-In . SVG Version: 2.1.0 Build 146)  -->
+  <defs>
+    <style>
+      .st0, .st1, .st2, .st3, .st4, .st5 {
+        stroke-miterlimit: 10;
+      }
+
+      .st0, .st1, .st3, .st4, .st5 {
+        stroke: #000;
+      }
+
+      .st0, .st3 {
+        fill: #010101;
+      }
+
+      .st1 {
+        fill: #fffffe;
+      }
+
+      .st2 {
+        stroke: #010101;
+        stroke-width: 30px;
+      }
+
+      .st2, .st4, .st5 {
+        fill: none;
+      }
+
+      .st3, .st4 {
+        stroke-width: 19px;
+      }
+
+      .st5 {
+        stroke-width: 32px;
+      }
+    </style>
+  </defs>
+  <g id="Layer_11">
+    <g id="Layer_111">
+      <circle class="st2" cx="325.5" cy="325.5" r="310.5"/>
+    </g>
+  </g>
+  <g>
+    <path class="st0" d="M548.4,387c4.7,49-70.6,37-135.1,41.2-159.2,1.2-178.9,7.8-189.9-34.2-17.2-91.7-41.6-81.3-84-84.9-143.2-12.2,187.7-26.2,272.5-26.2s136.5,50,136.5,104h0Z"/>
+    <g id="Layer_21">
+      <line class="st5" x1="302.4" y1="297.9" x2="100.4" y2="297.9"/>
+      <line class="st4" x1="84.4" y1="358.9" x2="106.4" y2="297.9"/>
+      <line class="st4" x1="106.4" y1="295.3" x2="52.4" y2="259.4"/>
+      <line class="st4" x1="279.9" y1="422" x2="251.4" y2="471"/>
+      <line class="st4" x1="459.6" y1="419.5" x2="472.6" y2="468.5"/>
+      <polygon class="st3" points="375.6 267 301.6 267 259.8 297.9 408.4 297.9 375.6 267"/>
+      <line class="st4" x1="338.3" y1="273" x2="338.3" y2="202"/>
+      <path class="st1" d="M493.7,332.6c30,27,24.5,37.4,24.5,37.4h-71l-9.4-54.9s40.2,3.3,56,17.5h-.1Z"/>
+      <line class="st4" x1="337.8" y1="225" x2="90.2" y2="225"/>
+      <line class="st4" x1="585.2" y1="225" x2="337.8" y2="225"/>
+    </g>
+    <path class="st0" d="M153.4,324.6"/>
+    <path class="st1" d="M353,407.5l-80.2.5-2-98.9,80.7-.5,1.5,98.9h0Z"/>
+    <line class="st4" x1="311.9" y1="309.1" x2="311.9" y2="631"/>
+    <circle class="st4" cx="466.1" cy="458.2" r="11.8"/>
+    <circle class="st4" cx="259.8" cy="456.5" r="11.8"/>
+  </g>
+</svg>

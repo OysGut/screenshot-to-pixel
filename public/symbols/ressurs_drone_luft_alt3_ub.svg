@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 651 651">
+  <!-- Generator: Adobe Illustrator 29.3.0, SVG Export Plug-In . SVG Version: 2.1.0 Build 146)  -->
+  <defs>
+    <style>
+      .st0 {
+        fill: #fffffe;
+      }
+
+      .st0, .st1, .st2, .st3 {
+        stroke: #010101;
+        stroke-miterlimit: 10;
+      }
+
+      .st0, .st1, .st3 {
+        stroke-width: 19px;
+      }
+
+      .st1, .st2 {
+        fill: none;
+      }
+
+      .st2 {
+        stroke-width: 30px;
+      }
+
+      .st3 {
+        fill: #010101;
+      }
+    </style>
+  </defs>
+  <g id="Layer_11" data-name="Layer_1">
+    <g id="Layer_11">
+      <circle class="st2" cx="325.5" cy="325.5" r="310.5"/>
+    </g>
+    <g>
+      <rect class="st3" x="274.1" y="274.1" width="102.8" height="102.8"/>
+      <line class="st2" x1="274.1" y1="274.1" x2="192.5" y2="192.5"/>
+      <line class="st2" x1="458.5" y1="192.5" x2="376.9" y2="274.1"/>
+      <line class="st2" x1="274.1" y1="376.9" x2="192.5" y2="458.5"/>
+      <line class="st2" x1="458.5" y1="458.5" x2="376.9" y2="376.9"/>
+    </g>
+  </g>
+  <g id="Layer_3">
+    <g>
+      <circle class="st1" cx="192.5" cy="192.5" r="67.1"/>
+      <circle class="st1" cx="192.5" cy="190.9" r="9.9"/>
+    </g>
+    <g>
+      <circle class="st1" cx="455" cy="192.5" r="67.1" transform="translate(-2.9 378.1) rotate(-45)"/>
+      <circle class="st0" cx="455" cy="190.9" r="9.9"/>
+    </g>
+    <g>
+      <circle class="st1" cx="458.5" cy="460.1" r="67.1" transform="translate(-191 459) rotate(-45)"/>
+      <circle class="st0" cx="458.5" cy="458.5" r="9.9"/>
+    </g>
+    <g>
+      <circle class="st1" cx="192.5" cy="460.1" r="67.1"/>
+      <circle class="st0" cx="192.5" cy="458.5" r="9.9"/>
+    </g>
+  </g>
+</svg>

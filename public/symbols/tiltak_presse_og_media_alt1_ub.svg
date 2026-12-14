@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1290 1290">
+  <!-- Generator: Adobe Illustrator 29.3.0, SVG Export Plug-In . SVG Version: 2.1.0 Build 146)  -->
+  <defs>
+    <style>
+      .st0, .st1 {
+        fill: #010101;
+      }
+
+      .st2 {
+        fill: #fffffe;
+      }
+
+      .st2, .st1, .st3 {
+        stroke-width: 22px;
+      }
+
+      .st2, .st1, .st3, .st4 {
+        stroke: #010101;
+        stroke-miterlimit: 10;
+      }
+
+      .st3, .st4 {
+        fill: none;
+      }
+
+      .st4 {
+        stroke-width: 40px;
+      }
+    </style>
+  </defs>
+  <g id="Layer_11">
+    <rect class="st4" x="20" y="20" width="1250" height="1250"/>
+  </g>
+  <g>
+    <path class="st0" d="M225.8,725.8c-45.5,24.7-90.8-33.7-58-72.7,15.7-18.6,308.9-246.2,308.9-246.2l58,72.7s-284,232.7-308.9,246.2Z"/>
+    <ellipse class="st1" cx="682.8" cy="302.2" rx="121.5" ry="116" transform="translate(-39.5 491.5) rotate(-38.6)"/>
+    <rect class="st2" x="446.4" y="336" width="184" height="162.5" transform="translate(529.1 -263.9) rotate(51.4)"/>
+    <path class="st3" d="M189.8,698.3c-29,74.5-63.2,98.2-89.5,105.9-26.8,7.8-46.6-.7-80.3,11.6"/>
+  </g>
+  <g>
+    <path class="st0" d="M325.9,1149c-41.1,31.6-95-19.1-68.6-62.8,12.6-20.8,266.6-291.5,266.6-291.5l68.6,62.8s-244.1,274.3-266.6,291.5Z"/>
+    <ellipse class="st1" cx="711" cy="659.1" rx="121.5" ry="116" transform="translate(-255.2 739) rotate(-47.6)"/>
+    <rect class="st2" x="494.4" y="714.1" width="184" height="162.5" transform="translate(690.4 -187.3) rotate(42.4)"/>
+    <path class="st3" d="M286,1127.4c-17,78.1-47.1,106.9-71.9,118.6-25.3,11.9-46.1,6.6-77.5,24"/>
+  </g>
+  <g>
+    <path class="st0" d="M819.2,1247c-29.7,42.4-96.3,10.3-84.3-39.2,5.7-23.6,166.6-358.2,166.6-358.2l84.3,39.2s-150.4,335-166.6,358.2Z"/>
+    <ellipse class="st1" cx="1039.2" cy="664" rx="121.5" ry="116" transform="translate(-1.1 1326.2) rotate(-65.1)"/>
+    <rect class="st2" x="869.3" y="750.2" width="184" height="162.5" transform="translate(440.3 -327.9) rotate(24.9)"/>
+  </g>
+</svg>

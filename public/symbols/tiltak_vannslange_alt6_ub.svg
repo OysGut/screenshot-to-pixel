@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1300 1300">
+  <!-- Generator: Adobe Illustrator 29.3.1, SVG Export Plug-In . SVG Version: 2.1.0 Build 151)  -->
+  <defs>
+    <style>
+      .st0 {
+        fill: #010101;
+      }
+
+      .st1 {
+        stroke-width: 70px;
+      }
+
+      .st1, .st2, .st3 {
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .st1, .st2, .st3, .st4 {
+        fill: none;
+        stroke: #010101;
+      }
+
+      .st2 {
+        stroke-width: 72px;
+      }
+
+      .st3 {
+        stroke-width: 85px;
+      }
+
+      .st5 {
+        fill: #fffffe;
+        stroke: #000;
+        stroke-width: 40px;
+      }
+
+      .st5, .st4 {
+        stroke-miterlimit: 10;
+      }
+
+      .st4 {
+        stroke-width: 50px;
+      }
+    </style>
+  </defs>
+  <path class="st2" d="M212.8,345.9h729.3c78.3,0,141.9,72.5,142.1,162.1.2,98.5,0,0,.2,98.5"/>
+  <line class="st2" x1="214.9" y1="641.8" x2="851.2" y2="641.8"/>
+  <line class="st2" x1="213.8" y1="493.4" x2="850.2" y2="493.4"/>
+  <line class="st2" x1="212.8" y1="790.2" x2="849.2" y2="790.2"/>
+  <path class="st1" d="M863,180.9"/>
+  <path class="st1" d="M226.7,180.9"/>
+  <line class="st3" x1="174.2" y1="1102.7" x2="885" y2="1102.7"/>
+  <line class="st3" x1="174.2" y1="188.8" x2="885" y2="188.8"/>
+  <polygon class="st0" points="1089.9 743 1070.8 742.6 1044.9 606.5 1123.9 608.2 1089.9 743"/>
+  <g id="Layer_2">
+    <g id="Layer_11">
+      <rect class="st4" x="25" y="25" width="1250" height="1250"/>
+    </g>
+  </g>
+  <g id="Layer_21">
+    <path class="st5" d="M1081,795.7s-166.2,186.5-94.8,284.5c38.3,52.6,136.7,50.8,170.5,1.4,65.5-95.6-75.7-285.9-75.7-285.9h0Z"/>
+  </g>
+  <line class="st2" x1="214.9" y1="938.6" x2="851.3" y2="938.6"/>
+</svg>

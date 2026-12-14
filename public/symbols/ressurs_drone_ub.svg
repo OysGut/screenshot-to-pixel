@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 651 651">
+  <!-- Generator: Adobe Illustrator 29.3.1, SVG Export Plug-In . SVG Version: 2.1.0 Build 151)  -->
+  <defs>
+    <style>
+      .st0, .st1 {
+        stroke-width: 19px;
+      }
+
+      .st0, .st1, .st2, .st3, .st4 {
+        stroke: #010101;
+        stroke-miterlimit: 10;
+      }
+
+      .st0, .st4 {
+        fill: #fffffe;
+      }
+
+      .st1, .st3 {
+        fill: none;
+      }
+
+      .st2 {
+        fill: #010101;
+        stroke-width: 14px;
+      }
+
+      .st3 {
+        stroke-width: 30px;
+      }
+
+      .st4 {
+        stroke-width: 27px;
+      }
+    </style>
+  </defs>
+  <g id="Layer_11">
+    <circle class="st3" cx="325.5" cy="325.5" r="310.5"/>
+  </g>
+  <g>
+    <path class="st0" d="M203.8,469.1c3.2-25.1,12.2-74.4,40-112.5,49.3-67.5,134.6-68,182.5,0,24.9,35.4,33.2,80.1,36.2,103"/>
+    <ellipse class="st2" cx="333.1" cy="377.5" rx="90" ry="50.6"/>
+    <g>
+      <path class="st0" d="M73.3,272.1c59.6-.4,113.8-.8,173.8-1.2"/>
+      <path class="st0" d="M404,270.7c59.6-.4,113.8-.8,173.8-1.2"/>
+    </g>
+    <path class="st4" d="M508.1,320c-116.7.4-233.3.8-350,1.2"/>
+    <line class="st1" x1="167.6" y1="321.2" x2="167.6" y2="272.1"/>
+    <line class="st1" x1="498.3" y1="320" x2="497.8" y2="272.1"/>
+  </g>
+</svg>
