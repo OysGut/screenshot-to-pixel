@@ -95,9 +95,10 @@ export function Diagramlerret({ diagram, scenario }: DiagramlerretProps) {
   useEffect(() => {
     const element = lerret.current;
     if (!element) return;
-    const observatør = new ResizeObserver(() =>
-      setStørrelse({ b: element.clientWidth, h: element.clientHeight }),
-    );
+    const observatør = new ResizeObserver(() => {
+      sistEndret.current = performance.now();
+      setStørrelse({ b: element.clientWidth, h: element.clientHeight });
+    });
     observatør.observe(element);
     return () => observatør.disconnect();
   }, []);
@@ -114,6 +115,7 @@ export function Diagramlerret({ diagram, scenario }: DiagramlerretProps) {
 
   /* Vei 1: modellen panorerer mykt til klassen som ble valgt i kart eller grensesnitt. */
   const sistePan = useRef(0);
+  const sistEndret = useRef(0);
   useEffect(() => {
     if (!panTarget || panTarget.n === sistePan.current || størrelse.b === 0) return;
     const klasse = rektangler.get(panTarget.entityId);
@@ -124,12 +126,20 @@ export function Diagramlerret({ diagram, scenario }: DiagramlerretProps) {
         )
       : [];
     const mål = medArv.length > 1 ? omriss(medArv) : klasse;
-    sistePan.current = panTarget.n;
-    automatisk.current = false;
-    setAnimer(true);
-    setUtsnitt((forrige) => sentrertPå(mål, størrelse.b, størrelse.h, forrige.z));
-    const tidtaker = window.setTimeout(() => setAnimer(false), 420);
-    return () => window.clearTimeout(tidtaker);
+    /* Panelet glir inn når modellen åpnes; utsnittet beregnes først når bredden har satt seg. */
+    const ro = Math.max(0, 340 - (performance.now() - sistEndret.current));
+    let ferdig = 0;
+    const start = window.setTimeout(() => {
+      sistePan.current = panTarget.n;
+      automatisk.current = false;
+      setAnimer(true);
+      setUtsnitt((forrige) => sentrertPå(mål, størrelse.b, størrelse.h, forrige.z));
+      ferdig = window.setTimeout(() => setAnimer(false), 420);
+    }, ro);
+    return () => {
+      window.clearTimeout(start);
+      window.clearTimeout(ferdig);
+    };
   }, [panTarget, rektangler, størrelse]);
 
   const mykt = useCallback((neste: (forrige: Utsnitt) => Utsnitt) => {

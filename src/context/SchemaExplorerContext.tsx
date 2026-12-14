@@ -161,14 +161,19 @@ export function SchemaExplorerProvider({
   /* Vei 1: et nytt valg i kart eller paneler flytter modellen til klassen objektet tilhører. */
   const tilstand = useRef({ schemaFocus, activeInstanceId });
   tilstand.current = { schemaFocus, activeInstanceId };
+  const forrigeLive = useRef<string | null>(null);
   const liveId = liveObject?.id ?? null;
   const liveKlasse = liveObject?.entityId ?? null;
   const åpen = modelViewMode !== "closed";
   useEffect(() => {
+    const nyttValg = forrigeLive.current !== liveId;
+    forrigeLive.current = liveId;
     if (!liveId || !liveKlasse) return;
     const { schemaFocus: fokus, activeInstanceId: aktiv } = tilstand.current;
     /* Valget kom fra et fokus i modellen: modellen skal bli stående der brukeren klikket. */
     if (fokus?.source === "model" && aktiv === liveId) return;
+    /* Modellen ble åpnet på et fokus: det står, og diagrammet er allerede bedt om å vise det. */
+    if (!nyttValg && fokus) return;
     if (fokus && fokus.source !== "model") setSchemaFocus(null);
     if (åpen) visKlasse(liveKlasse, true);
   }, [liveId, liveKlasse, åpen, visKlasse]);
