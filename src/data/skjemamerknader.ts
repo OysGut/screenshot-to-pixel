@@ -118,6 +118,19 @@ export const SKJEMAMERKNADER: readonly Skjemamerknad[] = [
     anbefaling:
       "Slett alle `___`-elementer før høring, og følg opp med egen tegneregel-/presentasjonsspesifikasjon for symbolbruk og målestokksoverganger.",
   },
+  {
+    nummer: 10,
+    alvorlighet: "Høy",
+    tittel:
+      "Manglende livssyklusstatus på `Hendelse` og etatvis utkvittering i `AktørPerspektiv`",
+    pakke: "Pakke: Hendelser",
+    avvik:
+      "Kun `Tiltakslokasjon` har et eget `status`-attributt (`planlagt`, `pågåendeEllerAktivt`, `gjennomførtEllerAvsluttet`). `Hendelse`, `Kontekst`, `Skadested` og `Objekt` mangler eksplisitt livssyklusstatus og må arkiveres utelukkende via `Fellesegenskaper.gyldigTil`. I tillegg skiller ikke `AktørPerspektiv.prioritet = ingen` mellom «etaten er ikke involvert» og «etaten har avsluttet/kvittert ut sin innsats» (f.eks. når Helse blir ferdig før Brann og Politi). `Objektgruppe` mangler dessuten arv fra `Fellesegenskaper` og har derfor ikke engang `gyldigTil`.",
+    håndtering:
+      "Prototypen kvitterer ut `Tiltakslokasjon` med `status = gjennomførtEllerAvsluttet` + `gyldigTil`, og avslutter/arkiverer `Hendelse` og øvrige objekter rent via `Fellesegenskaper.gyldigTil` + økt `versjonId`.",
+    anbefaling:
+      "Vurder en `StatusHendelse`-kodeliste på `Hendelse` (f.eks. `aktiv`, `underKontroll`, `avsluttet`) og etatvis innsatsstatus i `AktørPerspektiv`, samt å la `Objektgruppe` arve `Fellesegenskaper`.",
+  },
 ];
 
 export const merknaderMed = (alvorlighet: Alvorlighet | "Alle") =>

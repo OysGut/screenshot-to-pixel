@@ -69,7 +69,16 @@ import {
   timerFram,
   type Tidssteg,
 } from "@/lib/tidslinje";
-import type { Hovedaktør, Ressurs, Scenario } from "@/types/geografiskeHendelser";
+import type { Hovedaktør, Ressurs, Scenario, Status } from "@/types/geografiskeHendelser";
+import {
+  aktivtScenario,
+  arkivFor,
+  medArkivert,
+  medAvsluttetHendelse,
+  medGjenåpnet,
+  medTiltaksstatus,
+  type Hendelsesavslutning,
+} from "@/utils/lifecycle";
 import {
   frigittRessurs,
   medAktørPerspektiv,
@@ -151,6 +160,32 @@ function Løsning({
 }) {
   const antallAvvik = useMemo(() => validerScenario(scenario).length, [scenario]);
 
+  /* ───────────── Arkiv: avsluttede objekter holdes utenfor det aktive bildet ───────────── */
+
+  const [showArchived, setShowArchived] = useState(false);
+  const arkiv = useMemo(() => arkivFor(scenario), [scenario]);
+  const aktivt = useMemo(() => aktivtScenario(scenario, arkiv), [scenario, arkiv]);
+  /* Kartet tegner arkiverte objekter bare når brukeren ber om det, og da i historisk stil. */
+  const kartscenario = showArchived ? scenario : aktivt;
+  const arkiverteIKart = useMemo(
+    () => (showArchived ? arkiv.alle : new Set<string>()),
+    [showArchived, arkiv],
+  );
+  const arkivliste = useMemo(
+    () =>
+      [...arkiv.egne].flatMap((id) => {
+        const oppføring = register.get(id);
+        if (!oppføring) return [];
+        const { gyldigTil } = oppføring.data as { gyldigTil?: string };
+        return [{ id, klasse: oppføring.klasse, tittel: oppføring.tittel, gyldigTil: gyldigTil ?? null }];
+      }),
+    [arkiv, register],
+  );
+  const [merknader, setMerknader] = useState<{ åpen: boolean; nummer: number | null }>({
+    åpen: false,
+    nummer: null,
+  });
+
   const [perspektiv, setPerspektiv] = useState<Perspektiv>("felles");
   const [lag, setLag] = useState<Lagvalg>(ALLE_LAG_PÅ);
   const [bakgrunn, setBakgrunn] = useState<BakgrunnId>("graatone");
@@ -164,6 +199,31 @@ function Løsning({
     setAdminÅpen(true);
   };
   const logg = useMemo(() => endringslogg(ringerikeScenario, scenario), [scenario]);
+
+  const livssyklus = {
+    onStatus: (id: string, status: Status) => {
+      setScenario((forrige) => medTiltaksstatus(forrige, id, status, new Date().toISOString()));
+      if (status === "gjennomførtEllerAvsluttet")
+        toast.success(
+          "Tiltak kvittert ut (gjennomførtEllerAvsluttet + gyldigTil satt) – flyttet til Arkiv",
+        );
+    },
+    onArkiver: (id: string) => {
+      setScenario((forrige) => medArkivert(forrige, id, new Date().toISOString()));
+      toast.success("Avsluttet (gyldigTil satt) – flyttet til Arkiv");
+    },
+    onAvsluttHendelse: (id: string, valg: Hendelsesavslutning) => {
+      setScenario((forrige) => medAvsluttetHendelse(forrige, id, new Date().toISOString(), valg));
+      /* En avsluttet hendelse er ikke lenger den aktive; øvelsesbanner og vindvifte følger med ut. */
+      setAktivHendelseId((forrige) => (forrige === id ? null : forrige));
+      toast.success("Hendelse avsluttet (gyldigTil satt) – flyttet til Arkiv");
+    },
+    onGjenåpne: (id: string) => {
+      setScenario((forrige) => medGjenåpnet(forrige, id, new Date().toISOString()));
+      toast.success("Objekt gjenåpnet og tilbake i aktivt situasjonsbilde");
+    },
+    onMerknad: (nummer: number) => setMerknader({ åpen: true, nummer }),
+  };
   const { customSymbols, symbolScale } = useSymbolRegistry();
   /* Kartet tegner markørene på nytt når et symbol byttes og når rammen til en SVG er lest. */
   const rammeversjon = useSyncExternalStore(
@@ -238,6 +298,8 @@ function Løsning({
   };
 
   const velgOgFokuser = (id: string) => {
+    /* Et arkivert objekt som velges, skal kunne ses i kartet. */
+    if (arkiv.alle.has(id)) setShowArchived(true);
     const kartlag = register.get(id)?.lag;
     if (kartlag)
       setLag((forrige) => (forrige[kartlag] ? forrige : { ...forrige, [kartlag]: true }));
@@ -268,7 +330,7 @@ function Løsning({
   }, [nyttValg, register]);
 
   const registrering = useRegistrering({
-    scenario,
+    scenario: aktivt,
     aktivHendelseId,
     aktør: perspektiv === "felles" ? null : perspektiv,
     onLagret: (oppdater: (s: Scenario) => Scenario, velgId, kvittering) => {
@@ -326,7 +388,11 @@ function Løsning({
           ...(steg ? { framskrivning: true } : {}),
         }));
       setPanelÅpent(true);
+      /* Utforskes gyldigTil eller et annet element med arkiverte treff, vises arkivet i kartet. */
+      if (matchingInstanceIds.some((id) => arkiv.alle.has(id)) && schemaFocus.attributeName === "gyldigTil")
+        setShowArchived(true);
       if (!activeInstanceId) return;
+      if (arkiv.alle.has(activeInstanceId)) setShowArchived(true);
       if (steg) velgTidssteg(steg);
       velg(activeInstanceId);
       setFokus((forrige) => ({ id: activeInstanceId, n: (forrige?.n ?? 0) + 1 }));
@@ -352,7 +418,7 @@ function Løsning({
   const [leafletkart, setLeafletkart] = useState<Leafletkart | null>(null);
   const værtime = værVed(vær.serie, tidssteg);
   /* Viften tegnes fra aktiv hendelse; uten valg brukes scenariets første hendelse, skogbrannen. */
-  const viftehendelse = aktivHendelse ?? scenario.hendelser[0];
+  const viftehendelse = aktivHendelse ?? aktivt.hendelser[0];
   const viftehendelseId = viftehendelse?.identifikasjon.lokalId ?? null;
   const vifteorigo = viftehendelse?.punkt.coordinates;
   const sektorer = useMemo(
@@ -361,7 +427,7 @@ function Løsning({
   );
   const sårbareILe = useMemo(
     () =>
-      scenario.kontekster
+      aktivt.kontekster
         .filter((k) => k.type === "sårbartObjekt" && k.hendelseId === viftehendelseId)
         .filter((k) => {
           const punkt = alleKoordinater(k.posisjon)[0];
@@ -373,7 +439,7 @@ function Løsning({
           const navn = k.kommentar?.split(/[./]/)[0]?.trim();
           return { id, tittel: navn || (register.get(id)?.tittel ?? "Sårbart objekt") };
         }),
-    [scenario.kontekster, viftehendelseId, sektorer, register],
+    [aktivt.kontekster, viftehendelseId, sektorer, register],
   );
   const mmValgt = akkumulertVed(vær.serie, vær.periode, tidssteg);
   const værkartlag = useMemo<Værkartlag | null>(() => {
@@ -404,6 +470,7 @@ function Løsning({
   /* Nullstiller alt brukeren har lagt inn eller endret. Symbolregisteret røres ikke. */
   const nullstillScenario = () => {
     setAdminÅpen(false);
+    setShowArchived(false);
     registrering.nullstill();
     setScenario(structuredClone(ringerikeScenario));
     setValgtId(null);
@@ -438,7 +505,7 @@ function Løsning({
         onAdmin={() => setAdminÅpen(true)}
         vær={{ panelÅpent: vær.panelÅpent, sammendrag: værsammendrag, onVeksle: vær.vekslePanel }}
       />
-      <Registreringsdialog reg={registrering} scenario={scenario} />
+      <Registreringsdialog reg={registrering} scenario={aktivt} />
       <AdminModal
         åpen={adminÅpen}
         onÅpen={setAdminÅpen}
@@ -454,7 +521,8 @@ function Løsning({
         <div className="flex min-w-0 flex-1 overflow-hidden" inert={modelViewMode === "fullscreen"}>
           {visLister && (
             <Venstrepanel
-              scenario={scenario}
+              scenario={aktivt}
+              arkiv={{ vis: showArchived, onVis: setShowArchived, oppføringer: arkivliste }}
               perspektiv={perspektiv}
               aktivHendelseId={aktivHendelseId}
               valgtId={valgtId}
@@ -481,14 +549,15 @@ function Løsning({
             <ClientOnly fallback={<Kartlaster />}>
               <Suspense fallback={<Kartlaster />}>
                 <Kart
-                  scenario={scenario}
+                  scenario={kartscenario}
+                  arkiverte={arkiverteIKart}
                   register={register}
                   lag={lag}
                   perspektiv={perspektiv}
                   bakgrunn={bakgrunn}
                   tidssteg={tidssteg}
                   fremhevEgenEtat={fremhevEgenEtat}
-                  valgtId={valgtId}
+                  valgtId={valgtId && (showArchived || !arkiv.alle.has(valgtId)) ? valgtId : null}
                   fokus={fokus}
                   labelMode={labelMode}
                   symbolversjon={symbolversjon}
@@ -599,7 +668,11 @@ function Løsning({
                       scenario={scenario}
                       onSymbolAdmin={åpneSymbolAdmin}
                     />
-                    <Skjemamerknader />
+                    <Skjemamerknader
+                      åpen={merknader.åpen}
+                      fokusNummer={merknader.nummer}
+                      onÅpen={(åpen) => setMerknader({ åpen, nummer: null })}
+                    />
                   </div>
                 )}
                 <Zoomstatus
@@ -675,6 +748,8 @@ function Løsning({
               aktivHendelseId={aktivHendelseId}
               onVelg={velgOgFokuser}
               onAktørPerspektiv={endreAktørPerspektiv}
+              arkiv={arkiv}
+              livssyklus={livssyklus}
               ressurshandlinger={{
                 onTilgjengelighet: (id, endring) =>
                   endreRessurs(id, (r) => medTilgjengelighet(r, endring)),

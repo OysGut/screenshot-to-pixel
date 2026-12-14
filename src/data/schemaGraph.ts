@@ -205,6 +205,7 @@ const XOR_KILDE = "xor-kilde";
 const MATRISE = "aktørperspektiv-matrise perspektivvelger";
 const IDENTIFIKASJON = "rontgen-identifikasjon";
 const FELLES = "fellesegenskaper";
+const LIVSSYKLUS = "livssyklus";
 const REFERANSESYSTEM = "referansesystem referansesystem-liste";
 const FARGEKODE = "fargekode-tegnforklaring";
 
@@ -266,7 +267,7 @@ export const SCHEMA_ENTITIES: readonly SchemaEntity[] = [
         "DateTime",
         "0..1",
         "Tidspunktet opplysningene slutter å gjelde.",
-        { anker: FELLES },
+        { anker: `${LIVSSYKLUS} ${FELLES}` },
       ),
       a("kommentar", "Kommentar", "CharacterString", "0..1", "Fritekst knyttet til objektet.", {
         anker: FELLES,
@@ -375,7 +376,7 @@ export const SCHEMA_ENTITIES: readonly SchemaEntity[] = [
         { standard: "False", anker: "øvelsesbanner felt-øvelse" },
       ),
     ],
-    { abstrakt: true },
+    { abstrakt: true, merknad: 10 },
   ),
   klasse(
     "Naturhendelse",
@@ -494,7 +495,7 @@ export const SCHEMA_ENTITIES: readonly SchemaEntity[] = [
         { anker: MATRISE },
       ),
     ],
-    { type: "dataType", anker: MATRISE },
+    { type: "dataType", anker: MATRISE, merknad: 10 },
   ),
   klasse(
     "Hendelsesområde",
@@ -941,7 +942,9 @@ export const SCHEMA_ENTITIES: readonly SchemaEntity[] = [
         registrer: "tiltak",
       }),
       a("aktør", "Etat", "Aktør", "1", "Aktøren som har ansvaret for tiltaket."),
-      a("status", "Status", "Status", "1", "Om tiltaket er planlagt, pågår eller er gjennomført."),
+      a("status", "Status", "Status", "1", "Om tiltaket er planlagt, pågår eller er gjennomført.", {
+        anker: `${LIVSSYKLUS} felt-status`,
+      }),
       a("prioritetTiltak", "Prioritet", "Integer", "1", "Tiltakets prioritet, der 1 er høyest.", {
         merknad: 5,
       }),

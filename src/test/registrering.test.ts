@@ -253,17 +253,17 @@ describe("restriksjonen på AnnenHendelse", () => {
 });
 
 describe("skjema-merknader", () => {
-  it("har ni merknader fordelt på alvorlighetsgrad", () => {
-    expect(SKJEMAMERKNADER).toHaveLength(9);
+  it("har ti merknader fordelt på alvorlighetsgrad", () => {
+    expect(SKJEMAMERKNADER).toHaveLength(10);
     expect(merknaderMed("Kritisk")).toHaveLength(1);
-    expect(merknaderMed("Høy")).toHaveLength(3);
+    expect(merknaderMed("Høy")).toHaveLength(4);
     expect(merknaderMed("Middels")).toHaveLength(3);
     expect(merknaderMed("Rådgivende")).toHaveLength(2);
   });
 
   it("gir Markdown med én overskrift per merknad", () => {
     const markdown = merknaderSomMarkdown(SKJEMAMERKNADER);
-    expect(markdown.match(/^## /gm)).toHaveLength(9);
+    expect(markdown.match(/^## /gm)).toHaveLength(10);
     expect(markdown).toContain(
       "## 1. [Kritisk] Navnekollisjon: `FargekodeBygg` brukt på både DataType og CodeList",
     );

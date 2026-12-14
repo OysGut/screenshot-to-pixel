@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { SchemaSpotlight } from "@/components/SchemaSpotlight";
-import { CheckCircle2, ChevronRight, Grid3x3, Layers, TriangleAlert } from "lucide-react";
+import { Archive, CheckCircle2, ChevronRight, Grid3x3, Layers, TriangleAlert } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { LABEL_MODES, type LabelMode } from "@/lib/etiketter";
 import { lagmerknad } from "@/lib/generalisering";
@@ -10,6 +10,7 @@ import {
   KARTLAG,
   PERSPEKTIVER,
   PRIORITETSFARGE,
+  formaterTid,
   hendelsestype,
   vurderingFor,
   type LagId,
@@ -22,8 +23,22 @@ import { Merke, Vurderingsmerker, fargevariabel, Øvelsesmerke } from "./Merker"
 import { Objektliste } from "./Objektliste";
 import { Ressursliste } from "./Ressursliste";
 
+/** Et avsluttet objekt slik arkivlisten viser det. */
+export interface Arkivoppføring {
+  id: string;
+  klasse: string;
+  tittel: string;
+  gyldigTil: string | null;
+}
+
 interface VenstrepanelProps {
+  /** Det aktive situasjonsbildet, uten arkiverte objekter. */
   scenario: Scenario;
+  arkiv: {
+    vis: boolean;
+    onVis: (vis: boolean) => void;
+    oppføringer: readonly Arkivoppføring[];
+  };
   perspektiv: Perspektiv;
   aktivHendelseId: string | null;
   valgtId: string | null;
@@ -49,15 +64,17 @@ function Sammenleggbar({
   ikon,
   tittel,
   antall,
+  åpen,
   children,
 }: {
   ikon: ReactNode;
   tittel: string;
   antall: string;
+  åpen?: boolean;
   children: ReactNode;
 }) {
   return (
-    <details className="group border-b border-border">
+    <details open={åpen} className="group border-b border-border">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
         <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden />
         {ikon}
@@ -77,6 +94,7 @@ const Seksjonstittel = ({ children }: { children: string }) => (
 
 export function Venstrepanel({
   scenario,
+  arkiv,
   perspektiv,
   aktivHendelseId,
   valgtId,
@@ -214,6 +232,68 @@ export function Venstrepanel({
       </Tabs>
 
       <div className="max-h-[55%] shrink-0 overflow-y-auto border-t border-border">
+        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2">
+          <label
+            htmlFor="vis-arkiverte"
+            className="flex min-w-0 items-center gap-2 text-xs font-medium text-foreground"
+          >
+            <Archive className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+            Vis arkiverte
+            <span
+              data-testid="arkivantall"
+              aria-label={`${arkiv.oppføringer.length} arkiverte objekter`}
+              className="rounded-sm bg-card px-1.5 font-mono text-[10px] font-semibold text-foreground"
+            >
+              {arkiv.oppføringer.length}
+            </span>
+          </label>
+          <Switch
+            id="vis-arkiverte"
+            checked={arkiv.vis}
+            onCheckedChange={arkiv.onVis}
+            className="shrink-0"
+          />
+        </div>
+        {arkiv.vis && (
+          <Sammenleggbar
+            åpen
+            ikon={<Archive className="size-3.5" aria-hidden />}
+            tittel="Arkiv (avsluttet / gyldigTil)"
+            antall={String(arkiv.oppføringer.length)}
+          >
+            {arkiv.oppføringer.length === 0 ? (
+              <p className="px-4 text-xs text-muted-foreground">Ingen objekter er arkivert.</p>
+            ) : (
+              <ul className="mx-3 divide-y divide-border rounded-sm border border-border">
+                {arkiv.oppføringer.map((arkivert) => (
+                  <li key={arkivert.id}>
+                    <button
+                      type="button"
+                      onClick={() => onFokus(arkivert.id)}
+                      className={`grid w-full grid-cols-[auto_minmax(0,1fr)] gap-2 px-3 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+                        arkivert.id === valgtId ? "bg-accent" : "bg-card hover:bg-secondary"
+                      }`}
+                    >
+                      <Archive className="mt-0.5 size-3.5 text-muted-foreground" aria-hidden />
+                      <span className="min-w-0">
+                        <span className="block truncate text-[13px] font-semibold text-muted-foreground">
+                          {arkivert.tittel}
+                        </span>
+                        <span className="block truncate font-mono text-[10.5px] text-muted-foreground">
+                          {arkivert.klasse}
+                        </span>
+                        <span className="block truncate font-mono text-[10.5px] text-muted-foreground">
+                          gyldigTil{" "}
+                          {arkivert.gyldigTil ? formaterTid(arkivert.gyldigTil) : "ikke satt"}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Sammenleggbar>
+        )}
         <Sammenleggbar
           ikon={<Layers className="size-3.5" aria-hidden />}
           tittel="Kartlag"

@@ -44,9 +44,11 @@ import {
   aktørerSomStyrerPrioritet,
   type Perspektivendring,
 } from "@/utils/schemaValidation";
+import type { Arkiv } from "@/utils/lifecycle";
 import { SchemaSymbol, nøkkelForObjekt } from "@/utils/symbolMapper";
 import { fargevariabel } from "./Merker";
 import { Objektgruppetillegg, Objekttillegg, Observasjonstillegg } from "./Observasjonsdetaljer";
+import { Livssyklus, type Livssyklushandlinger } from "./Livssyklus";
 import { Lenke, Merknad, type Ressurshandlinger } from "./Paneldeler";
 import { Ressurstillegg } from "./Ressursdetaljer";
 
@@ -129,6 +131,8 @@ interface Detaljprops {
   onVelg: (id: string) => void;
   onAktørPerspektiv: (hendelseId: string, aktør: Hovedaktør, endring: Perspektivendring) => void;
   ressurshandlinger: Ressurshandlinger;
+  arkiv: Arkiv;
+  livssyklus: Livssyklushandlinger;
 }
 
 interface PanelProps extends Detaljprops {
@@ -300,6 +304,8 @@ function Detaljer({
   onVelg,
   onAktørPerspektiv,
   ressurshandlinger,
+  arkiv,
+  livssyklus,
 }: Detaljprops & { oppføring: Oppføring }) {
   const data = oppføring.data as Post;
   const klasse = oppføring.klasse;
@@ -411,6 +417,14 @@ function Detaljer({
 
   return (
     <div>
+      <Livssyklus
+        oppføring={oppføring}
+        scenario={scenario}
+        register={register}
+        arkiv={arkiv}
+        handlinger={livssyklus}
+        onVelg={onVelg}
+      />
       {erHendelse && (
         <AktørPerspektivMatrise
           hendelse={oppføring.data as Hendelse}

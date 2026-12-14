@@ -35,6 +35,7 @@ const ID = {
   h1InnsatsFram: "00ec028e-9f61-45da-b26c-976d266e8453",
   h1KO: "be8fe855-3888-43de-9db2-f169df05a45e",
   h1Heli: "70f3e7e5-5ad4-446c-a665-9041a6ab30a6",
+  h1FørsteOppmøte: "3f0b7c1e-52a9-4d6b-8e47-1c9a5d2f6b83",
   h1Rød: "25038d47-5c46-4bf6-8086-52d214953f79",
   h1Gul: "f8a717a4-9151-4c78-9ed3-cb9482cf3f3f",
   h1Våt: "708589cd-33ce-455d-83b5-36e53b4aaa70",
@@ -805,6 +806,23 @@ export const ringerikeScenario: Scenario = {
   ],
 
   tiltakslokasjoner: [
+    /* Utkvittert før nåsituasjonen, slik at arkivet har et ekte eksempel fra start. */
+    {
+      ...felles(
+        ID.h1FørsteOppmøte,
+        4,
+        "Første oppmøte fullført – mannskap overført til Hvalsmokrysset IL-KO",
+      ),
+      identifikasjon: { lokalId: ID.h1FørsteOppmøte, navnerom: NAVNEROM, versjonId: "1.1" },
+      oppdateringstidspunkt: t(NÅ - 35),
+      gyldigTil: t(NÅ - 35),
+      hendelseId: ID.h1,
+      posisjon: punkt(10.2553, 60.1672),
+      type: "oppmøtested",
+      aktør: "brann",
+      status: "gjennomførtEllerAvsluttet",
+      prioritetTiltak: 2,
+    },
     {
       ...felles(ID.h1KO, 15, "Innsatsleders KO ved Hvalsmokrysset."),
       hendelseId: ID.h1,

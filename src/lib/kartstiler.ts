@@ -149,3 +149,6 @@ export const isohyetstil = (timer: Horisont): Kartstil => ({
   fyll: 0.042,
   styrke: timer === 3 ? 0.7 : 0.9,
 });
+
+/** Historikk: arkiverte objekter vises dempet, i skifergrått og stiplet, aldri som pågående operasjon. */
+export const ARKIVSTIL = { variabel: "--arkiv", strek: "5 6", styrke: 0.42, gråtone: 0.85 };

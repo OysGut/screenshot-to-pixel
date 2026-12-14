@@ -37,6 +37,7 @@ import {
   INNSATSOMRÅDESTIL,
   KONTEKSTSTIL,
   OBSERVASJONSLINJESTIL,
+  ARKIVSTIL,
   RELASJONSLINJESTIL,
   RUTENETTSTIL,
   SIKTELINJESTIL,
@@ -225,6 +226,8 @@ interface KartProps {
     beslektede: readonly string[];
     aktivId: string | null;
   } | null;
+  /** Arkiverte objekter som er med i scenarioet: tegnes dempet, grått og stiplet som historikk. */
+  arkiverte: ReadonlySet<string>;
   /** Skjema-røntgen: tekniske etiketter i svevetekstene og en UML-etikett ved valgt objekt. */
   xray: boolean;
   /** Værlagene: vindsektorer og nedbørskonturer, tegnet under de taktiske objektene. */
@@ -253,6 +256,7 @@ export default function Kart({
   autoGeneralisering,
   plassering,
   spotlight,
+  arkiverte,
   xray,
   vær,
   onVelg,
@@ -532,7 +536,8 @@ export default function Kart({
     /* Objektene som er tegnet som egne symboler, i motsetning til skjult eller i en klynge. */
     const tegnet = new Set<string>();
 
-    const koble = (lag: L.Layer, id: string, tittel: string) => {
+    const koble = (lag: L.Layer, id: string, navn: string) => {
+      const tittel = arkiverte.has(id) ? `[Arkivert] ${navn}` : navn;
       const teknisk = xray ? røntgenetikett(register.get(id)) : null;
       const innhold = teknisk
         ? `${esc(tittel)}<code class="gh-xray-tip">${esc(teknisk)}</code>`
@@ -573,11 +578,13 @@ export default function Kart({
           className: treffklasse(id),
         }).addTo(gruppe);
       }
-      const styrke = valg.styrke ?? 1;
+      const historisk = arkiverte.has(id);
+      const styrke = historisk ? ARKIVSTIL.styrke : (valg.styrke ?? 1);
       const form = lagForm({
         bubblingMouseEvents: false,
         className: treffklasse(id),
         ...stil,
+        ...(historisk ? { color: farge(ARKIVSTIL.variabel), dashArray: ARKIVSTIL.strek } : {}),
         weight: (stil.weight ?? 3) + (valg.fremhevet ? 2.5 : 0),
         opacity: (stil.opacity ?? 1) * styrke,
         fillOpacity: (stil.fillOpacity ?? 0.2) * styrke,
@@ -600,6 +607,7 @@ export default function Kart({
         id === spotlight?.aktivId ? "gh-puls-aktiv" : "",
         valg.dempet ? "gh-dempet" : "",
         valg.egen ? "gh-egen" : "",
+        arkiverte.has(id) ? "gh-arkivert" : "",
       ].join(" ");
       tegnet.add(id);
       const markør = L.marker(posisjon, {
@@ -625,7 +633,9 @@ export default function Kart({
       html: string,
       tittel: string,
       valg: Symbolvalg = {},
-    ) => kø.push({ kategori, id, posisjon, html, tittel, valg });
+    ) =>
+      /* Historikk slås aldri sammen med aktive symboler i en klynge. */
+      kø.push({ kategori: arkiverte.has(id) ? null : kategori, id, posisjon, html, tittel, valg });
 
     const merke = (
       posisjon: L.LatLngTuple,
@@ -1372,6 +1382,7 @@ export default function Kart({
     zoom,
     autoGeneralisering,
     spotlight,
+    arkiverte,
     xray,
     labelMode,
     symbolversjon,

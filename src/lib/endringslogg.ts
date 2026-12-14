@@ -1,4 +1,5 @@
 import type { Scenario } from "@/types/geografiskeHendelser";
+import { arkivFor } from "@/utils/lifecycle";
 
 /** Hva gjeldende økt har lagt til eller endret, sammenlignet med utgangsscenariet. */
 export interface Endringslogg {
@@ -8,6 +9,8 @@ export interface Endringslogg {
   endredeAktørPerspektiv: number;
   endredeRessurstilordninger: number;
   endredeTilgjengeligheter: number;
+  /** Objekter som er kvittert ut eller arkivert i økten, utover dem som var det fra start. */
+  arkiverte: number;
   totalt: number;
 }
 
@@ -23,7 +26,15 @@ const antallNye = (opprinnelig: readonly MedId[], gjeldende: readonly MedId[]) =
   return gjeldende.filter((element) => !kjente.has(element.identifikasjon.lokalId)).length;
 };
 
-export function endringslogg(opprinnelig: Scenario, gjeldende: Scenario): Endringslogg {
+export function endringslogg(
+  opprinnelig: Scenario,
+  gjeldende: Scenario,
+  nå: Date = new Date(),
+): Endringslogg {
+  const arkivertFraStart = arkivFor(opprinnelig, nå).egne;
+  const arkiverte = [...arkivFor(gjeldende, nå).egne].filter(
+    (id) => !arkivertFraStart.has(id),
+  ).length;
   const hendelser = perId(opprinnelig.hendelser);
   const ressurser = perId(opprinnelig.ressurser);
 
@@ -63,7 +74,9 @@ export function endringslogg(opprinnelig: Scenario, gjeldende: Scenario): Endrin
     endredeAktørPerspektiv,
     endredeRessurstilordninger,
     endredeTilgjengeligheter,
+    arkiverte,
     totalt:
+      arkiverte +
       nyeHendelser +
       nyeTiltakslokasjoner +
       nyeObservasjoner +

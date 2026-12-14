@@ -21,8 +21,8 @@ describe("endringslogg", () => {
       identifikasjon: { ...mal.identifikasjon, lokalId: id },
     });
     s.hendelser.push(ny(s.hendelser[0]!, "ny-hendelse"));
-    s.tiltakslokasjoner.push(ny(s.tiltakslokasjoner[0]!, "nytt-tiltak-1"));
-    s.tiltakslokasjoner.push(ny(s.tiltakslokasjoner[0]!, "nytt-tiltak-2"));
+    s.tiltakslokasjoner.push(ny(s.tiltakslokasjoner.at(-1)!, "nytt-tiltak-1"));
+    s.tiltakslokasjoner.push(ny(s.tiltakslokasjoner.at(-1)!, "nytt-tiltak-2"));
     s.observasjoner.push(ny(s.observasjoner[0]!, "ny-observasjon"));
     expect(endringslogg(ringerikeScenario, s)).toMatchObject({
       nyeHendelser: 1,

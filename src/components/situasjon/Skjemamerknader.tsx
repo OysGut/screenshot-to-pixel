@@ -46,9 +46,17 @@ export function Kodetekst({ tekst }: { tekst: string }) {
 
 const FILTRE: readonly (Alvorlighet | "Alle")[] = ["Alle", ...ALVORLIGHETER];
 
-export function Skjemamerknader() {
+interface SkjemamerknaderProps {
+  åpen: boolean;
+  onÅpen: (åpen: boolean) => void;
+  /** Merknaden vinduet åpner på, f.eks. når et røntgenmerke viser til den. */
+  fokusNummer: number | null;
+}
+
+export function Skjemamerknader({ åpen, onÅpen, fokusNummer }: SkjemamerknaderProps) {
   const [filter, setFilter] = useState<Alvorlighet | "Alle">("Alle");
-  const viste = merknaderMed(filter);
+  /* En merknad det vises til, skal alltid være med i listen. */
+  const viste = merknaderMed(fokusNummer === null ? filter : "Alle");
 
   const kopier = async () => {
     try {
@@ -60,7 +68,7 @@ export function Skjemamerknader() {
   };
 
   return (
-    <Dialog>
+    <Dialog open={åpen} onOpenChange={onÅpen}>
       <DialogTrigger asChild>
         <button
           type="button"
@@ -93,8 +101,12 @@ export function Skjemamerknader() {
                     key={valg}
                     type="button"
                     role="radio"
-                    aria-checked={valg === filter}
-                    onClick={() => setFilter(valg)}
+                    aria-checked={valg === (fokusNummer === null ? filter : "Alle")}
+                    onClick={() => {
+                      setFilter(valg);
+                      /* Et valgt filter gjelder foran merknaden vinduet åpnet på. */
+                      onÅpen(true);
+                    }}
                     className={`border-r border-border px-3 py-1.5 text-xs font-semibold last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
                       valg === filter
                         ? "bg-primary text-primary-foreground"
@@ -118,7 +130,18 @@ export function Skjemamerknader() {
         </DialogHeader>
         <ol className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
           {viste.map((merknad) => (
-            <li key={merknad.nummer} className="rounded-sm border border-border bg-card">
+            <li
+              key={merknad.nummer}
+              ref={
+                merknad.nummer === fokusNummer
+                  ? (element) => element?.scrollIntoView({ block: "center" })
+                  : undefined
+              }
+              aria-current={merknad.nummer === fokusNummer ? "true" : undefined}
+              className={`rounded-sm border bg-card ${
+                merknad.nummer === fokusNummer ? "border-(--spot) ring-2 ring-(--spot)" : "border-border"
+              }`}
+            >
               <div className="flex items-start gap-3 border-b border-border px-4 py-3">
                 <span className="mt-0.5 font-mono text-sm font-bold text-muted-foreground">
                   {merknad.nummer}

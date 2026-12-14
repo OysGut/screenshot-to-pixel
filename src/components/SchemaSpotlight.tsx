@@ -9,6 +9,8 @@ export interface Røntgenmerke {
   mål: Skjemamål;
   /** Vis chipen bare når pekeren er over stedet. Brukes for tette rader. */
   diskret?: boolean;
+  /** Erstatter hoppet til datamodellen, f.eks. for å åpne en skjema-merknad. */
+  onKlikk?: () => void;
 }
 
 interface SchemaSpotlightProps {
@@ -78,10 +80,13 @@ export function SchemaSpotlight({
         <button
           type="button"
           className="gh-xray-chip"
-          title={`${label}: vis ${fokussti(merke.mål)} i datamodellen`}
+          title={
+            merke.onKlikk ? label : `${label}: vis ${fokussti(merke.mål)} i datamodellen`
+          }
           onClick={(hendelse) => {
             hendelse.stopPropagation();
-            focusFromUI(merke.mål);
+            if (merke.onKlikk) merke.onKlikk();
+            else focusFromUI(merke.mål);
           }}
         >
           {merke.tekst}

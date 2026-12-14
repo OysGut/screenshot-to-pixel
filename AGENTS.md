@@ -55,13 +55,14 @@ use the editor.
 - The selected object and the targets of its relation and sight lines (`alltid` in `Kart.tsx`) are never hidden or clustered; zoom and the «Auto-generalisering» switch are state in `src/routes/index.tsx`. Why: a selected object must stay visible, and badge, layer notes and map must agree.
 - Registration («+ Registrer»): drafts and builders in `src/utils/registrering.ts`; restriction predicates and scenario inserts in `src/utils/schemaValidation.ts`; pinned in `src/test/registrering.test.ts`. Forms only render them. Why: the form must use the same restriction functions as the validator.
 - Draft and placement state live in `useRegistrering`, not in the dialog; a saved object is selected through `nyttValg` in `src/routes/index.tsx` once the registry holds it. Why: the dialog unmounts while the user clicks in the map, and the registry lags one render behind the scenario.
-- The nine schema notes are data in `src/data/skjemamerknader.ts` (UML names in backticks); the panel and the Markdown export read the same list. Why: the texts are the user's wording and must not drift.
+- The schema notes are data in `src/data/skjemamerknader.ts` (UML names in backticks); the panel and the Markdown export read the same list. Why: the texts are the user's wording and must not drift.
 - Datamodell: classes, attributes, constraints, `uiAnchor` and diagram positions live only in `src/data/schemaGraph.ts`; matching in `src/lib/skjemautforsker.ts`, diagram math in `src/lib/skjemadiagram.ts`, neighbours and live values in `src/lib/nabolag.ts`. No graph library. Why: testable without DOM; tests fail on overlapping boxes.
 - Explorer state is `SchemaExplorerProvider`; UI places are `<SchemaSpotlight anchorId xray>`. Only `source: "model"` fires the map/UI spotlight; `focusFromUI` and `liveObject` never move the map. Why: the two directions must not trigger each other.
-- `Nabolagslinse.tsx` replaces the timeline while open and reports its height as `--kartbunn`. Why: they must never overlap.
+- `Nabolagslinse.tsx` replaces the timeline while open (`--kartbunn`).
 - Weather: data in `src/services/weatherService.ts`, rules in `src/lib/vaerlag.ts`, state in `useVær`; `--vaer-*` colours, never red, yellow or green (reserved for danger zones).
-- Custom symbols and scale: store `src/lib/symbolregister.ts`, read by `SchemaSymbol` via `useSyncExternalStore` (Leaflet markers have no context). SVG always passes `sanitizeSvg`.
+- Custom symbols and scale: store `src/lib/symbolregister.ts`, read by `SchemaSymbol` via `useSyncExternalStore`. SVG always passes `sanitizeSvg`.
 - File matching: `src/lib/symbolmatching.ts`; label rule (`LabelMode`): `src/lib/etiketter.ts`.
-- The focus pulse is drawn by `SchemaSymbol` (`puls`) from `src/utils/symbolFrameExtractor.ts`; CSS shows it for `.gh-valgt` and `.gh-puls`. No round rings on point symbols. Why: the pulse must match each symbol's own frame.
-- Auth: `AuthProvider`; `erAdmin` only hides UI, writes rely on RLS (`has_role`); admin is granted by trigger only for a confirmed e-mail.
+- Focus pulse: drawn by `SchemaSymbol` (`puls`) from `src/utils/symbolFrameExtractor.ts`, in each symbol's own frame; no round rings on point symbols.
+- Auth: `AuthProvider`; `erAdmin` only hides UI, writes rely on RLS (`has_role`); admin only for a confirmed e-mail.
 - Global symbols: cloud I/O only in `SymbolRegistryContext.tsx`; scenario reset (`nullstillScenario`) never touches symbols.
+- Lifecycle (archive, sign-off, reopen, `versjonId`): only `src/utils/lifecycle.ts`; lists get `aktivtScenario`, the map draws archived objects only with `showArchived` (`ARKIVSTIL`).

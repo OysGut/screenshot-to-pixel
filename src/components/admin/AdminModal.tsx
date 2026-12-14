@@ -209,6 +209,7 @@ function Scenariofane({ logg, onNullstill }: { logg: Endringslogg; onNullstill: 
     ["Endrede AktørPerspektiv", logg.endredeAktørPerspektiv],
     ["Endrede ressurstilordninger", logg.endredeRessurstilordninger],
     ["Ressurser med endret tilgjengelighet", logg.endredeTilgjengeligheter],
+    ["Utkvitterte / arkiverte objekter", logg.arkiverte],
   ];
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">

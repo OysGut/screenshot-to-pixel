@@ -203,6 +203,7 @@
   --modell-type: oklch(0.82 0.09 215);
   --spot: oklch(0.83 0.14 205);
   --admin: oklch(0.76 0.17 160);
+  --arkiv: oklch(0.64 0.025 250);
   --spot-aktiv: oklch(0.84 0.16 84);
 
   /* Røntgenvisning */
@@ -306,6 +307,22 @@
 
 .gh-dempet {
   opacity: 0.35;
+}
+
+/* Historikk: arkiverte symboler er grå og dempet, så de aldri forveksles med pågående operasjon. */
+.gh-arkivert {
+  opacity: 0.42;
+  filter: grayscale(85%);
+}
+
+.gh-arkivert.gh-valgt {
+  opacity: 0.75;
+}
+
+.gh-arkivhode {
+  border-color: var(--arkiv);
+  border-left-width: 4px;
+  background: color-mix(in oklab, var(--arkiv) 16%, transparent);
 }
 
 .gh-egen > :first-child:not(.gh-sym) {
