@@ -59,9 +59,9 @@ use the editor.
 - Datamodell: classes, attributes, constraints, `uiAnchor` and diagram positions live only in `src/data/schemaGraph.ts`; matching in `src/lib/skjemautforsker.ts`, diagram math in `src/lib/skjemadiagram.ts`, neighbours and live values in `src/lib/nabolag.ts`. No graph library. Why: testable without DOM; tests fail on overlapping boxes.
 - Explorer state is `SchemaExplorerProvider`; UI places are `<SchemaSpotlight anchorId xray>`. Only `source: "model"` fires the map/UI spotlight; `focusFromUI` and `liveObject` never move the map. Why: the two directions must not trigger each other.
 - `Nabolagslinse.tsx` replaces the timeline while open and reports its height as `--kartbunn`. Why: they must never overlap.
-- Weather: data and modes in `src/services/weatherService.ts`; sector, isohyet and threshold rules in `src/lib/vaerlag.ts`; state in `useVær`; drawn in the `vaer` pane below tactical layers with `--vaer-*` colours, never red, yellow or green. Why: those hues are reserved for danger zones.
-- Custom symbols and scale live in the store `src/lib/symbolregister.ts`, read by `SchemaSymbol` with `useSyncExternalStore`. Why: Leaflet markers are static markup without context. Uploaded SVG always passes `sanitizeSvg`.
+- Weather: data in `src/services/weatherService.ts`, rules in `src/lib/vaerlag.ts`, state in `useVær`; `--vaer-*` colours, never red, yellow or green (reserved for danger zones).
+- Custom symbols and scale: store `src/lib/symbolregister.ts`, read by `SchemaSymbol` via `useSyncExternalStore` (Leaflet markers have no context). SVG always passes `sanitizeSvg`.
 - File matching: `src/lib/symbolmatching.ts`; label rule (`LabelMode`): `src/lib/etiketter.ts`.
 - The focus pulse is drawn by `SchemaSymbol` (`puls`) from `src/utils/symbolFrameExtractor.ts`; CSS shows it for `.gh-valgt` and `.gh-puls`. No round rings on point symbols. Why: the pulse must match each symbol's own frame.
-- Auth: `AuthProvider`; `erAdmin` only hides UI, writes rely on RLS with `has_role`; admin is granted by trigger only for a confirmed e-mail. Why: client checks are not security.
-- Global symbols: cloud I/O only in `SymbolRegistryContext.tsx`, rows re-sanitised by `symbolerFraRader`, store updated after the write succeeds. Scenario reset (`nullstillScenario`) never touches symbols.
+- Auth: `AuthProvider`; `erAdmin` only hides UI, writes rely on RLS (`has_role`); admin is granted by trigger only for a confirmed e-mail.
+- Global symbols: cloud I/O only in `SymbolRegistryContext.tsx`; scenario reset (`nullstillScenario`) never touches symbols.
