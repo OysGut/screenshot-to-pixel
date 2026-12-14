@@ -144,7 +144,11 @@ export function vurderingFor(hendelse: Hendelse, perspektiv: Perspektiv): Vurder
   return { prioritet: egen.prioritet, kompleksitet: egen.kompleksitet ?? "ikkeSatt" };
 }
 
-export function hendelsestype(hendelse: Hendelse): { klasse: string; undertype: string; bokstav: string } {
+export function hendelsestype(hendelse: Hendelse): {
+  klasse: string;
+  undertype: string;
+  bokstav: string;
+} {
   switch (hendelse.hendelsesType) {
     case "Naturhendelse":
       return {
@@ -153,7 +157,11 @@ export function hendelsestype(hendelse: Hendelse): { klasse: string; undertype: 
         bokstav: "N",
       };
     case "Ulykke":
-      return { klasse: "Ulykke", undertype: etikett(TYPE_ULYKKE, hendelse.ulykkeType), bokstav: "U" };
+      return {
+        klasse: "Ulykke",
+        undertype: etikett(TYPE_ULYKKE, hendelse.ulykkeType),
+        bokstav: "U",
+      };
     case "Sikkerhetshendelse":
       return {
         klasse: "Sikkerhetshendelse",
@@ -212,7 +220,8 @@ export function byggRegister(s: Scenario): Register {
   const register = new Map<string, Oppføring>();
   const leggTil = (oppføring: Oppføring) => register.set(oppføring.id, oppføring);
   const medUndertittel = (tekst: string | undefined) => (tekst ? { undertittel: tekst } : {});
-  const tid = (estimertTidspunkt: string | undefined) => tidsetikett(timerFram(estimertTidspunkt, SCENARIOTID));
+  const tid = (estimertTidspunkt: string | undefined) =>
+    tidsetikett(timerFram(estimertTidspunkt, SCENARIOTID));
 
   for (const h of s.hendelser) {
     const type = hendelsestype(h);
@@ -236,7 +245,9 @@ export function byggRegister(s: Scenario): Register {
       undertittel: `${sh.hendelseIds.length} hendelser`,
       data: sh,
       hendelseId: null,
-      geometrier: s.hendelser.filter((h) => sh.hendelseIds.includes(h.identifikasjon.lokalId)).map((h) => h.punkt),
+      geometrier: s.hendelser
+        .filter((h) => sh.hendelseIds.includes(h.identifikasjon.lokalId))
+        .map((h) => h.punkt),
       lag: null,
     });
   }
@@ -304,7 +315,9 @@ export function byggRegister(s: Scenario): Register {
       lag: "skadested",
     });
     for (const f of sk.framskriving) {
-      const framskrevetType = f.typeSkadested ? etikett(TYPE_SKADESTED, f.typeSkadested) : "skadested";
+      const framskrevetType = f.typeSkadested
+        ? etikett(TYPE_SKADESTED, f.typeSkadested)
+        : "skadested";
       leggTil({
         id: f.identifikasjon.lokalId,
         klasse: "FramskrevetSkadested",
@@ -362,7 +375,11 @@ export function byggRegister(s: Scenario): Register {
     leggTil({
       id: o.identifikasjon.lokalId,
       klasse: "Observatør",
-      tittel: o.sensor ? "Observatør (sensor)" : o.OPSoperatør ? "Observatør (OPS-operatør)" : "Observatør",
+      tittel: o.sensor
+        ? "Observatør (sensor)"
+        : o.OPSoperatør
+          ? "Observatør (OPS-operatør)"
+          : "Observatør",
       undertittel: o.virksomhet ?? "Publikum",
       data: o,
       hendelseId: null,
@@ -380,7 +397,9 @@ export function byggRegister(s: Scenario): Register {
       ...medUndertittel(o.kommentar),
       data: o,
       hendelseId: objekt?.hendelseId ?? null,
-      geometrier: o.objektPosisjon ? [o.observertFraPosisjon, o.objektPosisjon] : [o.observertFraPosisjon],
+      geometrier: o.objektPosisjon
+        ? [o.observertFraPosisjon, o.objektPosisjon]
+        : [o.observertFraPosisjon],
       lag: "objekter",
     });
   }
@@ -406,7 +425,9 @@ export function byggRegister(s: Scenario): Register {
       undertittel: `${g.objektIds.length} objekter`,
       data: g,
       hendelseId: g.hendelseId,
-      geometrier: s.objekter.filter((o) => g.objektIds.includes(o.identifikasjon.lokalId)).map((o) => o.posisjon),
+      geometrier: s.objekter
+        .filter((o) => g.objektIds.includes(o.identifikasjon.lokalId))
+        .map((o) => o.posisjon),
       lag: "objekter",
     });
   }
@@ -443,7 +464,8 @@ export function referanserFra(data: object): string[] {
   for (const [nøkkel, verdi] of Object.entries(data)) {
     if (!erRelasjonsnøkkel(nøkkel)) continue;
     if (typeof verdi === "string") funnet.push(verdi);
-    else if (Array.isArray(verdi)) funnet.push(...verdi.filter((v): v is string => typeof v === "string"));
+    else if (Array.isArray(verdi))
+      funnet.push(...verdi.filter((v): v is string => typeof v === "string"));
   }
   return funnet;
 }
@@ -454,16 +476,33 @@ export function referertAv(register: Register, id: string): Oppføring[] {
 }
 
 const OMRÅDELAG: readonly (LagId | null)[] = ["hendelsesområde", "innsatsområde", "skadested"];
+const RESSURSKLASSER = ["Transportmiddel", "Personell", "Drone", "Depot", "AnnenRessurs"];
 
 /**
  * Geometriene kartet skal zoome til. En hendelse vises med sine områder og skadesteder,
- * slik at lange kjøreruter og fjerne leveringssteder ikke trekker utsnittet ut.
+ * slik at lange kjøreruter og fjerne leveringssteder ikke trekker utsnittet ut. Et objekt vises
+ * med observasjonene sine, og en ressurs med ressursene og tiltakslokasjonene den er knyttet til.
  */
 export function fokusgeometrier(register: Register, id: string): GeoJSON.Geometry[] {
   const oppføring = register.get(id);
   if (!oppføring) return [];
-  const hendelseIder = oppføring.klasse === "SammensattHendelse" ? referanserFra(oppføring.data) : [id];
-  const tilhørende = [...register.values()].filter((o) => o.hendelseId !== null && hendelseIder.includes(o.hendelseId));
+  if (oppføring.klasse === "Objekt") {
+    const observasjoner = referertAv(register, id).filter((o) => o.klasse === "Observasjon");
+    return [...oppføring.geometrier, ...observasjoner.flatMap((o) => o.geometrier)];
+  }
+  if (RESSURSKLASSER.includes(oppføring.klasse)) {
+    const { hendelseId: _hendelse, ...utenHendelse } = oppføring.data as { hendelseId?: unknown };
+    const tilknyttet = [
+      ...referanserFra(utenHendelse).flatMap((målId) => register.get(målId) ?? []),
+      ...referertAv(register, id).filter((o) => RESSURSKLASSER.includes(o.klasse)),
+    ];
+    return [...oppføring.geometrier, ...tilknyttet.flatMap((o) => o.geometrier)];
+  }
+  const hendelseIder =
+    oppføring.klasse === "SammensattHendelse" ? referanserFra(oppføring.data) : [id];
+  const tilhørende = [...register.values()].filter(
+    (o) => o.hendelseId !== null && hendelseIder.includes(o.hendelseId),
+  );
   const områder = tilhørende.filter((o) => OMRÅDELAG.includes(o.lag));
   const utvalg = områder.length > 0 ? områder : tilhørende;
   return [...oppføring.geometrier, ...utvalg.flatMap((o) => o.geometrier)];

@@ -10,7 +10,10 @@ import type {
   Observasjon,
   Posisjonskvalitet,
   PrioritetHendelse,
+  Ressurs,
   Scenario,
+  TilgjengelighetHendelse,
+  TilgjengelighetOps,
   Tiltakslokasjon,
   TypeTiltakslokasjon,
 } from "@/types/geografiskeHendelser";
@@ -51,7 +54,8 @@ const POSISJONSKVALITET_RANG: Record<Posisjonskvalitet, number> = {
 export function utledPrioritet(perspektiver: readonly AktørPerspektiv[]): PrioritetHendelse {
   let høyest: PrioritetHendelse = "ikkeSatt";
   for (const perspektiv of perspektiver) {
-    if (PRIORITET_RANG[perspektiv.prioritet] > PRIORITET_RANG[høyest]) høyest = perspektiv.prioritet;
+    if (PRIORITET_RANG[perspektiv.prioritet] > PRIORITET_RANG[høyest])
+      høyest = perspektiv.prioritet;
   }
   return høyest;
 }
@@ -74,7 +78,9 @@ export function aktørerSomStyrerPrioritet(perspektiver: readonly AktørPerspekt
 }
 
 /** Aktørene som har satt den høyeste kompleksiteten, altså de som styrer /kompleksitet. */
-export function aktørerSomStyrerKompleksitet(perspektiver: readonly AktørPerspektiv[]): Hovedaktør[] {
+export function aktørerSomStyrerKompleksitet(
+  perspektiver: readonly AktørPerspektiv[],
+): Hovedaktør[] {
   const utledet = utledKompleksitet(perspektiver);
   if (utledet === "ikkeSatt") return [];
   return perspektiver.filter((p) => p.kompleksitet === utledet).map((p) => p.aktør);
@@ -86,7 +92,11 @@ export type Perspektivendring = { prioritet: PrioritetHendelse } | { kompleksite
  * Setter én aktørs vurdering av en hendelse og utleder /prioritet og /kompleksitet på nytt.
  * En aktør uten vurdering fra før får et nytt aktørperspektiv.
  */
-export function medAktørPerspektiv<H extends Hendelse>(hendelse: H, aktør: Hovedaktør, endring: Perspektivendring): H {
+export function medAktørPerspektiv<H extends Hendelse>(
+  hendelse: H,
+  aktør: Hovedaktør,
+  endring: Perspektivendring,
+): H {
   const finnes = hendelse.aktørPerspektiv.some((p) => p.aktør === aktør);
   const aktørPerspektiv: AktørPerspektiv[] = finnes
     ? hendelse.aktørPerspektiv.map((p) => (p.aktør === aktør ? { ...p, ...endring } : p))
@@ -105,10 +115,10 @@ export interface UtledetObjektposisjon {
 }
 
 /**
- * /posisjon og /posisjonskvalitet for Objekt: hentes fra observasjonen med best
+ * Observasjonen som styrer /posisjon og /posisjonskvalitet for et Objekt: den med best
  * posisjonskvalitet. Ved lik kvalitet vinner den nyeste observasjonen.
  */
-export function utledObjektposisjon(observasjoner: readonly Observasjon[]): UtledetObjektposisjon | null {
+export function styrendeObservasjon(observasjoner: readonly Observasjon[]): Observasjon | null {
   let beste: Observasjon | null = null;
   for (const observasjon of observasjoner) {
     if (!observasjon.objektPosisjon) continue;
@@ -118,13 +128,69 @@ export function utledObjektposisjon(observasjoner: readonly Observasjon[]): Utle
     }
     const rang = POSISJONSKVALITET_RANG[observasjon.posisjonskvalitet ?? "ikkeSatt"];
     const besteRang = POSISJONSKVALITET_RANG[beste.posisjonskvalitet ?? "ikkeSatt"];
-    if (rang > besteRang || (rang === besteRang && observasjon.observasjonTilTid > beste.observasjonTilTid)) {
+    if (
+      rang > besteRang ||
+      (rang === besteRang && observasjon.observasjonTilTid > beste.observasjonTilTid)
+    ) {
       beste = observasjon;
     }
   }
-  if (!beste?.objektPosisjon) return null;
-  return { posisjon: beste.objektPosisjon, posisjonskvalitet: beste.posisjonskvalitet ?? "ikkeSatt" };
+  return beste;
 }
+
+/** /posisjon og /posisjonskvalitet for Objekt, hentet fra den styrende observasjonen. */
+export function utledObjektposisjon(
+  observasjoner: readonly Observasjon[],
+): UtledetObjektposisjon | null {
+  const beste = styrendeObservasjon(observasjoner);
+  if (!beste?.objektPosisjon) return null;
+  return {
+    posisjon: beste.objektPosisjon,
+    posisjonskvalitet: beste.posisjonskvalitet ?? "ikkeSatt",
+  };
+}
+
+/* ───────────── Ressurser: dobbel tilgjengelighet og hendelsestilordning (0..1) ───────────── */
+
+export type Tilgjengelighetsendring =
+  { tilgjengelighetOps: TilgjengelighetOps } | { tilgjengelighetHendelse: TilgjengelighetHendelse };
+
+export const medTilgjengelighet = <R extends Ressurs>(
+  ressurs: R,
+  endring: Tilgjengelighetsendring,
+): R => ({
+  ...ressurs,
+  ...endring,
+});
+
+/**
+ * Tilordner ressursen til en hendelse: operasjonssentralen ser den som opptatt, innsatsleder som ledig.
+ * Tiltakslokasjoner tilhører alltid én hendelse, så koblinger til en annen hendelse faller bort.
+ */
+export const tilordnetHendelse = <R extends Ressurs>(ressurs: R, hendelseId: string): R => ({
+  ...ressurs,
+  hendelseId,
+  tilgjengelighetOps: "opptatt",
+  tilgjengelighetHendelse: "ledig",
+  tiltakslokasjonIds: ressurs.hendelseId === hendelseId ? ressurs.tiltakslokasjonIds : [],
+});
+
+/** Frigir ressursen til fri pool: ledig for operasjonssentralen, og uten innsatsleder som kan vurdere den. */
+export const frigittRessurs = <R extends Ressurs>(ressurs: R): R => ({
+  ...ressurs,
+  hendelseId: null,
+  tilgjengelighetOps: "ledig",
+  tilgjengelighetHendelse: "ikkeSatt",
+  tiltakslokasjonIds: [],
+});
+
+/** Operasjonssentralen og innsatsleder har begge vurdert ressursen, og de er uenige. */
+export const harUlikTilgjengelighet = (
+  ressurs: Pick<Ressurs, "tilgjengelighetOps" | "tilgjengelighetHendelse">,
+) =>
+  ressurs.tilgjengelighetOps !== "ikkeSatt" &&
+  ressurs.tilgjengelighetHendelse !== "ikkeSatt" &&
+  ressurs.tilgjengelighetOps !== ressurs.tilgjengelighetHendelse;
 
 /* ───────────── Restriksjoner ───────────── */
 
@@ -153,7 +219,10 @@ export function validerHendelse(hendelse: Hendelse): Valideringsfeil[] {
     meld("Hendelse.aktørPerspektiv", "En hendelse skal ha minst ett aktørperspektiv.");
   }
   if (hendelse.prioritet !== utledPrioritet(hendelse.aktørPerspektiv)) {
-    meld("Hendelse./prioritet", "Prioritet skal være utledet som høyeste prioritet i aktørperspektivene.");
+    meld(
+      "Hendelse./prioritet",
+      "Prioritet skal være utledet som høyeste prioritet i aktørperspektivene.",
+    );
   }
   if (hendelse.kompleksitet !== utledKompleksitet(hendelse.aktørPerspektiv)) {
     meld(
@@ -175,7 +244,8 @@ export function validerObservasjon(observasjon: Observasjon): Valideringsfeil[] 
       klasse: "Observasjon",
       id,
       regel: "Observasjon.XOR",
-      melding: "En observasjon skal være gjort av enten en observatør eller en ressurs, ikke begge og ikke ingen.",
+      melding:
+        "En observasjon skal være gjort av enten en observatør eller en ressurs, ikke begge og ikke ingen.",
     });
   }
   if (observasjon.objektIds.length < 1) {
@@ -189,7 +259,10 @@ export function validerObservasjon(observasjon: Observasjon): Valideringsfeil[] 
   return feil;
 }
 
-export function validerObjekt(objekt: Objekt, observasjoner: readonly Observasjon[]): Valideringsfeil[] {
+export function validerObjekt(
+  objekt: Objekt,
+  observasjoner: readonly Observasjon[],
+): Valideringsfeil[] {
   const feil: Valideringsfeil[] = [];
   const id = objekt.identifikasjon.lokalId;
   if (objekt.observasjonIds.length < 1) {
@@ -201,7 +274,9 @@ export function validerObjekt(objekt: Objekt, observasjoner: readonly Observasjo
     });
     return feil;
   }
-  const egne = observasjoner.filter((o) => objekt.observasjonIds.includes(o.identifikasjon.lokalId));
+  const egne = observasjoner.filter((o) =>
+    objekt.observasjonIds.includes(o.identifikasjon.lokalId),
+  );
   const utledet = utledObjektposisjon(egne);
   if (utledet && utledet.posisjonskvalitet !== objekt.posisjonskvalitet) {
     feil.push({
@@ -217,19 +292,26 @@ export function validerObjekt(objekt: Objekt, observasjoner: readonly Observasjo
 export function validerTiltakslokasjon(tiltak: Tiltakslokasjon): Valideringsfeil[] {
   const feil: Valideringsfeil[] = [];
   const id = tiltak.identifikasjon.lokalId;
-  const meld = (regel: string, melding: string) => feil.push({ klasse: "Tiltakslokasjon", id, regel, melding });
+  const meld = (regel: string, melding: string) =>
+    feil.push({ klasse: "Tiltakslokasjon", id, regel, melding });
 
   if (erTomTekst(tiltak.hendelseId)) {
     meld("Tiltakslokasjon.hendelse", "En tiltakslokasjon skal alltid tilhøre en hendelse.");
   }
   if (!Number.isInteger(tiltak.prioritetTiltak) || tiltak.prioritetTiltak < 1) {
-    meld("Tiltakslokasjon.prioritetTiltak", "prioritetTiltak skal være et heltall der 1 er høyest.");
+    meld(
+      "Tiltakslokasjon.prioritetTiltak",
+      "prioritetTiltak skal være et heltall der 1 er høyest.",
+    );
   }
   if (tiltak.typeFaresone !== undefined && tiltak.type !== "faresone") {
     meld("Tiltakslokasjon.typeFaresone", "typeFaresone kan bare angis når type er faresone.");
   }
   if (tiltak.typeRute !== undefined && !TYPER_MED_RUTE.includes(tiltak.type)) {
-    meld("Tiltakslokasjon.typeRute", "typeRute kan bare angis når type er kjørerute eller sikkerRute.");
+    meld(
+      "Tiltakslokasjon.typeRute",
+      "typeRute kan bare angis når type er kjørerute eller sikkerRute.",
+    );
   }
   if (tiltak.bevarÅsted !== undefined && !TYPER_MED_BEVAR_ÅSTED.includes(tiltak.type)) {
     meld(
@@ -243,7 +325,11 @@ export function validerTiltakslokasjon(tiltak: Tiltakslokasjon): Valideringsfeil
 export function validerLokaltReferansesystem(system: LokaltReferansesystem): Valideringsfeil[] {
   const feil: Valideringsfeil[] = [];
   const id = system.identifikasjon.lokalId;
-  const løs = system as { referanseruter?: unknown; fargekodeBygg?: unknown; typeReferansesystem: string };
+  const løs = system as {
+    referanseruter?: unknown;
+    fargekodeBygg?: unknown;
+    typeReferansesystem: string;
+  };
   const harRuter = Array.isArray(løs.referanseruter);
   const harFargekode = Array.isArray(løs.fargekodeBygg);
   const meld = (melding: string) =>
@@ -255,7 +341,10 @@ export function validerLokaltReferansesystem(system: LokaltReferansesystem): Val
     meld("Et rutenett skal ha referanseruter.");
   } else if (løs.typeReferansesystem === "fargekodeBygg" && !harFargekode) {
     meld("Et referansesystem av typen fargekodeBygg skal ha fargekodeBygg.");
-  } else if (løs.typeReferansesystem !== "rutenett" && løs.typeReferansesystem !== "fargekodeBygg") {
+  } else if (
+    løs.typeReferansesystem !== "rutenett" &&
+    løs.typeReferansesystem !== "fargekodeBygg"
+  ) {
     meld("typeReferansesystem skal være rutenett eller fargekodeBygg.");
   }
   return feil;
@@ -283,6 +372,8 @@ export function validerScenario(scenario: Scenario): Valideringsfeil[] {
     ...scenario.objekter.flatMap((objekt) => validerObjekt(objekt, scenario.observasjoner)),
     ...scenario.tiltakslokasjoner.flatMap(validerTiltakslokasjon),
     ...scenario.lokaleReferansesystemer.flatMap(validerLokaltReferansesystem),
-    ...scenario.skadesteder.flatMap((skadested) => skadested.framskriving.flatMap(validerFramskrevetSkadested)),
+    ...scenario.skadesteder.flatMap((skadested) =>
+      skadested.framskriving.flatMap(validerFramskrevetSkadested),
+    ),
   ];
 }

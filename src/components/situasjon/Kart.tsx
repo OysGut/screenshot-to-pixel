@@ -4,7 +4,13 @@ import type * as GeoJSON from "geojson";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
-import { FARGEKODE_BYGG, KOMPLEKSITET, PRIORITET_HENDELSE, etikett, finnKodeverdi } from "@/data/codelists";
+import {
+  FARGEKODE_BYGG,
+  KOMPLEKSITET,
+  PRIORITET_HENDELSE,
+  etikett,
+  finnKodeverdi,
+} from "@/data/codelists";
 import { SCENARIOTID } from "@/data/ringerikeScenario";
 import {
   AKTØRFARGE,
@@ -25,14 +31,19 @@ import {
   INNSATSOMRÅDESTIL,
   KONTEKSTSTIL,
   OBSERVASJONSLINJESTIL,
+  RELASJONSLINJESTIL,
   RUTENETTSTIL,
+  SIKTELINJESTIL,
   SYNSFELTSTIL,
+  USIKKERHETSSTIL,
   prognosefarge,
   prognosestil,
   skadestedstil,
   tiltaksstil,
   type Kartstil,
 } from "@/lib/kartstiler";
+import { kjedeFor } from "@/lib/observasjonskjede";
+import { fremhevedeSynsfelt, relasjonslinjer } from "@/lib/ressursrelasjoner";
 import { tiltakHarKartsymbol } from "@/lib/tegnforklaring";
 import {
   framskrivningssynlighet,
@@ -92,11 +103,11 @@ function midtpunkt(geometri: GeoJSON.Geometry): L.LatLngTuple {
   return [sum[0] / antall, sum[1] / antall];
 }
 
-const esc = (tekst: string) =>
-  tekst.replace(/[&<>"']/g, (tegn) => `&#${tegn.charCodeAt(0)};`);
+const esc = (tekst: string) => tekst.replace(/[&<>"']/g, (tegn) => `&#${tegn.charCodeAt(0)};`);
 
 /** Samme symbol som i React-grensesnittet, gjengitt til HTML for en Leaflet-markør. */
-const symbolHtml = (props: SchemaSymbolProps) => renderToStaticMarkup(createElement(SchemaSymbol, props));
+const symbolHtml = (props: SchemaSymbolProps) =>
+  renderToStaticMarkup(createElement(SchemaSymbol, props));
 
 /** Etiketten legges utenfor veggen, slik at bygget ikke dekkes. Framsiden vender mot sør. */
 const BYGGANKER: Record<FargekodeBygg, "over" | "under" | "venstre" | "hoyre"> = {
@@ -112,10 +123,18 @@ type Anker = "midt" | "over" | "under" | "venstre" | "hoyre";
  * Hvor tidsetiketten for en nåsituasjon eller framskrivning plasseres. Hvert tidspunkt får sitt eget
  * hjørne av geometrien, slik at «Nå», «+1t» og «+3t» ikke havner oppå hverandre.
  */
-function etikettsted(geometri: GeoJSON.Geometry, timer: number | null | "nå"): { posisjon: L.LatLngTuple; anker: Anker } {
+function etikettsted(
+  geometri: GeoJSON.Geometry,
+  timer: number | null | "nå",
+): { posisjon: L.LatLngTuple; anker: Anker } {
   const koordinater = alleKoordinater(geometri);
   const ytterst = (verdi: (c: GeoJSON.Position) => number) =>
-    tilLatLng(koordinater.reduce((beste, c) => (verdi(c) > verdi(beste) ? c : beste), koordinater[0] ?? [0, 0]));
+    tilLatLng(
+      koordinater.reduce(
+        (beste, c) => (verdi(c) > verdi(beste) ? c : beste),
+        koordinater[0] ?? [0, 0],
+      ),
+    );
   const tidlig = timer !== "nå" && timer !== null && timer <= 1;
   if (geometri.type === "LineString") {
     if (timer === "nå") return { posisjon: tilLatLng(koordinater[0] ?? [0, 0]), anker: "venstre" };
@@ -162,8 +181,16 @@ export default function Kart({
   useEffect(() => {
     const element = beholder.current;
     if (!element) return;
-    const map = L.map(element, { center: SENTRUM, zoom: 12, zoomControl: false, minZoom: 8, maxZoom: 18 });
-    L.control.zoom({ position: "bottomright", zoomInTitle: "Zoom inn", zoomOutTitle: "Zoom ut" }).addTo(map);
+    const map = L.map(element, {
+      center: SENTRUM,
+      zoom: 12,
+      zoomControl: false,
+      minZoom: 8,
+      maxZoom: 18,
+    });
+    L.control
+      .zoom({ position: "bottomright", zoomInTitle: "Zoom inn", zoomOutTitle: "Zoom ut" })
+      .addTo(map);
     L.control.scale({ imperial: false, position: "bottomleft" }).addTo(map);
     tegnelag.current = L.layerGroup().addTo(map);
     kart.current = map;
@@ -208,7 +235,10 @@ export default function Kart({
     const koordinater = fokusgeometrier(register, fokus.id).flatMap(alleKoordinater).map(tilLatLng);
     if (koordinater.length === 0) return;
     const tilpass = () =>
-      map.fitBounds(L.latLngBounds(koordinater), { padding: [70, 70], maxZoom: koordinater.length === 1 ? 16 : 18 });
+      map.fitBounds(L.latLngBounds(koordinater), {
+        padding: [70, 70],
+        maxZoom: koordinater.length === 1 ? 16 : 18,
+      });
     /* Leaflet forkaster nye utsnitt mens en zoomanimasjon pågår, så vi venter til den er ferdig. */
     if (zoomer.current) map.once("zoomend", tilpass);
     else tilpass();
@@ -227,7 +257,10 @@ export default function Kart({
     const fremhever = fremhevEgenEtat && perspektiv !== "felles";
     const dempet = (aktør: Aktør) => fremhever && aktør !== perspektiv;
     const egen = (aktør: Aktør) => fremhever && aktør === perspektiv;
-    const etatvalg = (aktør: Aktør) => ({ styrke: dempet(aktør) ? 0.35 : 1, fremhevet: egen(aktør) });
+    const etatvalg = (aktør: Aktør) => ({
+      styrke: dempet(aktør) ? 0.35 : 1,
+      fremhevet: egen(aktør),
+    });
     const etatsymbol = (aktør: Aktør) => ({ dempet: dempet(aktør), egen: egen(aktør) });
     const etatbakgrunn = (aktør: Aktør) => tonetBakgrunn(AKTØRFARGE[aktør]);
 
@@ -241,7 +274,12 @@ export default function Kart({
     });
 
     const koble = (lag: L.Layer, id: string, tittel: string) => {
-      lag.bindTooltip(tittel, { sticky: true, className: "gh-tooltip", direction: "top", offset: [0, -8] });
+      lag.bindTooltip(tittel, {
+        sticky: true,
+        className: "gh-tooltip",
+        direction: "top",
+        offset: [0, -8],
+      });
       lag.on("click", (hendelse) => {
         L.DomEvent.stopPropagation(hendelse);
         velg.current(id);
@@ -311,7 +349,7 @@ export default function Kart({
     const merke = (
       posisjon: L.LatLngTuple,
       tekst: string,
-      zoomklasse: "" | "gh-merke-z13" | "gh-merke-z16" | "gh-tid",
+      zoomklasse: "" | "gh-merke-z13" | "gh-merke-z16" | "gh-tid" | "gh-rel",
       anker: Anker = "midt",
       kantfarge = "",
     ) => {
@@ -332,7 +370,9 @@ export default function Kart({
     const tittelFor = (id: string) => {
       const oppføring = register.get(id);
       if (!oppføring) return "";
-      return oppføring.undertittel ? `${oppføring.tittel} – ${oppføring.undertittel}` : oppføring.tittel;
+      return oppføring.undertittel
+        ? `${oppføring.tittel} – ${oppføring.undertittel}`
+        : oppføring.tittel;
     };
 
     const nåStyrke = nåsituasjonDempet(tidssteg) ? 0.45 : 1;
@@ -340,11 +380,18 @@ export default function Kart({
 
     const prognose = (estimertTidspunkt: string | undefined) => {
       const timer = timerFram(estimertTidspunkt, SCENARIOTID);
-      const synlighet: Synlighet = lag.framskrivning ? framskrivningssynlighet(timer, tidssteg) : "skjult";
+      const synlighet: Synlighet = lag.framskrivning
+        ? framskrivningssynlighet(timer, tidssteg)
+        : "skjult";
       return { timer, synlighet, etikett: tidsetikett(timer) };
     };
 
-    const tidsmerke = (geometri: GeoJSON.Geometry, timer: number | null | "nå", tekst: string, kantfarge: string) => {
+    const tidsmerke = (
+      geometri: GeoJSON.Geometry,
+      timer: number | null | "nå",
+      tekst: string,
+      kantfarge: string,
+    ) => {
       const sted = etikettsted(geometri, timer);
       merke(sted.posisjon, tekst, "gh-tid", sted.anker, kantfarge);
     };
@@ -365,7 +412,12 @@ export default function Kart({
           .sort((a, b) => (b.timer ?? 0) - (a.timer ?? 0));
         for (const { f, timer, synlighet, etikett: tid } of framskrivninger) {
           const id = f.identifikasjon.lokalId;
-          flateEllerLinje(id, f.flate, tilLeaflet(prognosestil(synlighet, stil.variabel, stil.vekt + 0.5)), `${tittelFor(id)} (${tid})`);
+          flateEllerLinje(
+            id,
+            f.flate,
+            tilLeaflet(prognosestil(synlighet, stil.variabel, stil.vekt + 0.5)),
+            `${tittelFor(id)} (${tid})`,
+          );
           tidsmerke(f.flate, timer, `${navn} ${tid}`, linjefarge);
         }
         if (!visNå) continue;
@@ -373,11 +425,17 @@ export default function Kart({
         flateEllerLinje(id, område.flate, tilLeaflet(stil), tittelFor(id), {
           styrke: nåStyrke,
         });
-        if (visNåEtiketter && område.scenario.length > 0) tidsmerke(område.flate, "nå", `${navn} · Nå`, linjefarge);
+        if (visNåEtiketter && område.scenario.length > 0)
+          tidsmerke(område.flate, "nå", `${navn} · Nå`, linjefarge);
       }
     };
 
-    tegnOmråder(scenario.hendelsesområder, "Hendelsesområde", HENDELSESOMRÅDESTIL, lag.hendelsesområde);
+    tegnOmråder(
+      scenario.hendelsesområder,
+      "Hendelsesområde",
+      HENDELSESOMRÅDESTIL,
+      lag.hendelsesområde,
+    );
     tegnOmråder(scenario.innsatsområder, "Innsatsområde", INNSATSOMRÅDESTIL, lag.innsatsområde);
 
     const tiltakEtterStørrelse = [...scenario.tiltakslokasjoner].sort(
@@ -403,7 +461,12 @@ export default function Kart({
         const stil = tilLeaflet(skadestedstil(skadested.typeSkadested));
         flateEllerLinje(id, skadested.sted, stil, tittelFor(id), { styrke: nåStyrke });
         if (visNåEtiketter && skadested.framskriving.length > 0) {
-          tidsmerke(skadested.sted, "nå", `${register.get(id)?.tittel ?? "Skadested"} · Nå`, stil.color ?? "");
+          tidsmerke(
+            skadested.sted,
+            "nå",
+            `${register.get(id)?.tittel ?? "Skadested"} · Nå`,
+            stil.color ?? "",
+          );
         }
       }
     }
@@ -430,17 +493,19 @@ export default function Kart({
       }
     }
 
-    if (lag.synsfelt) {
-      for (const ressurs of scenario.ressurser) {
-        if (ressurs.ressursType !== "Drone" || !ressurs.synsfelt) continue;
-        flateEllerLinje(
-          ressurs.identifikasjon.lokalId,
-          ressurs.synsfelt,
-          tilLeaflet(SYNSFELTSTIL),
-          `Synsfelt ${ressurs.ressursID}`,
-          etatvalg(ressurs.aktør),
-        );
-      }
+    /* Synsfeltet til valgt drone eller droneoperatør vises alltid, med sterkere kant. */
+    const synsfeltFremhevet = fremhevedeSynsfelt(scenario, valgtId);
+    for (const ressurs of scenario.ressurser) {
+      if (ressurs.ressursType !== "Drone" || !ressurs.synsfelt) continue;
+      const fremhevet = synsfeltFremhevet.includes(ressurs.identifikasjon.lokalId);
+      if (!lag.synsfelt && !fremhevet) continue;
+      flateEllerLinje(
+        ressurs.identifikasjon.lokalId,
+        ressurs.synsfelt,
+        { ...tilLeaflet(SYNSFELTSTIL), ...(fremhevet ? { weight: 5, fillOpacity: 0.45 } : {}) },
+        `Synsfelt ${ressurs.ressursID}`,
+        fremhevet ? {} : etatvalg(ressurs.aktør),
+      );
     }
 
     if (lag.referansesystem) {
@@ -453,7 +518,10 @@ export default function Kart({
             flateEllerLinje(
               id,
               rute.posisjon,
-              { ...tilLeaflet(RUTENETTSTIL), fillOpacity: (kolonne + rad) % 2 === 0 ? (RUTENETTSTIL.fyll ?? 0.26) : 0.04 },
+              {
+                ...tilLeaflet(RUTENETTSTIL),
+                fillOpacity: (kolonne + rad) % 2 === 0 ? (RUTENETTSTIL.fyll ?? 0.26) : 0.04,
+              },
               `${system.navn} · rute ${rute.referanse}`,
             );
             merke(midtpunkt(rute.posisjon), rute.referanse, "gh-merke-z13");
@@ -464,15 +532,31 @@ export default function Kart({
             const sidenavn = `${etikett(FARGEKODE_BYGG, side.bygningsSide).toUpperCase()} · ${
               finnKodeverdi(FARGEKODE_BYGG, side.bygningsSide)?.definisjon.replace(".", "") ?? ""
             }`;
-            flateEllerLinje(id, side.posisjon, { color: farge(farger.kant), weight: 10, lineCap: "butt" }, sidenavn);
-            flateEllerLinje(id, side.posisjon, { color: farge(farger.farge), weight: 6, lineCap: "butt" }, sidenavn);
+            flateEllerLinje(
+              id,
+              side.posisjon,
+              { color: farge(farger.kant), weight: 10, lineCap: "butt" },
+              sidenavn,
+            );
+            flateEllerLinje(
+              id,
+              side.posisjon,
+              { color: farge(farger.farge), weight: 6, lineCap: "butt" },
+              sidenavn,
+            );
             merke(midtpunkt(side.posisjon), sidenavn, "gh-merke-z16", BYGGANKER[side.bygningsSide]);
           }
           const midt = midtpunkt({
             type: "MultiPoint",
             coordinates: system.fargekodeBygg.flatMap((side) => side.posisjon.coordinates),
           });
-          symbol(id, midt, `<div class="gh-merke gh-merke-z13 gh-skjul-z16">▦ Fargekode bygg</div>`, system.navn, { z: -50 });
+          symbol(
+            id,
+            midt,
+            `<div class="gh-merke gh-merke-z13 gh-skjul-z16">▦ Fargekode bygg</div>`,
+            system.navn,
+            { z: -50 },
+          );
         }
       }
     }
@@ -481,7 +565,13 @@ export default function Kart({
       for (const tiltak of tiltakEtterStørrelse) {
         const id = tiltak.identifikasjon.lokalId;
         if (tiltak.posisjon.type === "LineString") {
-          flateEllerLinje(id, tiltak.posisjon, tilLeaflet(tiltaksstil(tiltak)), tittelFor(id), etatvalg(tiltak.aktør));
+          flateEllerLinje(
+            id,
+            tiltak.posisjon,
+            tilLeaflet(tiltaksstil(tiltak)),
+            tittelFor(id),
+            etatvalg(tiltak.aktør),
+          );
         }
       }
     }
@@ -523,7 +613,13 @@ export default function Kart({
             interactive: false,
           }).addTo(gruppe);
         }
-        symbol(id, fra, symbolHtml({ ...OBSERVASJONSNØKKEL, size: 26, kant: "var(--kart-objekt)" }), tittelFor(id), { z: 100 });
+        symbol(
+          id,
+          fra,
+          symbolHtml({ ...OBSERVASJONSNØKKEL, size: 26, kant: "var(--kart-objekt)" }),
+          tittelFor(id),
+          { z: 100 },
+        );
       }
     }
 
@@ -534,7 +630,11 @@ export default function Kart({
         symbol(
           id,
           tilLatLng(kontekst.posisjon.coordinates),
-          symbolHtml({ ...kontekstnøkkel(kontekst), size: 34, bakgrunn: etatbakgrunn(kontekst.aktør) }),
+          symbolHtml({
+            ...kontekstnøkkel(kontekst),
+            size: 34,
+            bakgrunn: etatbakgrunn(kontekst.aktør),
+          }),
           tittelFor(id),
           { ...etatsymbol(kontekst.aktør), z: 200 },
         );
@@ -567,7 +667,12 @@ export default function Kart({
         symbol(
           id,
           tilLatLng(objekt.posisjon.coordinates),
-          symbolHtml({ ...objektnøkkel(objekt), size: 26, bakgrunn: tonetBakgrunn("--kart-objekt"), kant: "var(--kart-objekt)" }),
+          symbolHtml({
+            ...objektnøkkel(objekt),
+            size: 26,
+            bakgrunn: tonetBakgrunn("--kart-objekt"),
+            kant: "var(--kart-objekt)",
+          }),
           tittelFor(id),
           { z: 400, dx: nummer * 34 },
         );
@@ -581,13 +686,92 @@ export default function Kart({
         symbol(
           id,
           tilLatLng(ressurs.posisjon.coordinates),
-          symbolHtml({ ...ressursnøkkel(ressurs), size: 34, bakgrunn: etatbakgrunn(ressurs.aktør) }) +
+          symbolHtml({
+            ...ressursnøkkel(ressurs),
+            size: 34,
+            bakgrunn: etatbakgrunn(ressurs.aktør),
+          }) +
             `<div class="gh-under gh-ressurs ${fri ? "gh-fri" : ""}" style="--f:var(${AKTØRFARGE[ressurs.aktør]})">` +
             `<i class="gh-prikk" style="--p:var(${TILGJENGELIGHETSFARGE[ressurs.tilgjengelighetOps]})"></i>` +
             `<i class="gh-prikk" style="--p:var(${TILGJENGELIGHETSFARGE[ressurs.tilgjengelighetHendelse]})"></i>` +
             `<b>${esc(ressurs.ressursID)}</b></div>`,
           `${tittelFor(id)}${fri ? " (fri ressurs)" : ""}`,
           { ...etatsymbol(ressurs.aktør), z: 500 },
+        );
+      }
+    }
+
+    /* Midlertidige linjer for valgt objekt: de tegnes på nytt, og forsvinner, hver gang valget endres. */
+
+    const linjeMedKontur = (punkter: L.LatLngTuple[], stil: Kartstil, ekstra = 0) => {
+      L.polyline(punkter, {
+        color: farge("--kart-kontur"),
+        weight: stil.vekt + ekstra + 3,
+        opacity: 0.75,
+        interactive: false,
+      }).addTo(gruppe);
+      L.polyline(punkter, {
+        ...tilLeaflet(stil),
+        weight: stil.vekt + ekstra,
+        interactive: false,
+      }).addTo(gruppe);
+    };
+    const mellom = (a: L.LatLngTuple, b: L.LatLngTuple): L.LatLngTuple => [
+      (a[0] + b[0]) / 2,
+      (a[1] + b[1]) / 2,
+    ];
+
+    const relasjonsfarge = farge(RELASJONSLINJESTIL.variabel);
+    for (const relasjon of relasjonslinjer(scenario, valgtId)) {
+      const fra = midtpunkt(relasjon.fra);
+      const til = midtpunkt(relasjon.til);
+      linjeMedKontur([fra, til], RELASJONSLINJESTIL);
+      L.circleMarker(til, {
+        radius: 7,
+        color: farge("--kart-kontur"),
+        weight: 2,
+        fillColor: relasjonsfarge,
+        fillOpacity: 1,
+        interactive: false,
+      }).addTo(gruppe);
+      merke(mellom(fra, til), relasjon.navn, "gh-rel", "midt", relasjonsfarge);
+    }
+
+    const kjedefarge = farge(SIKTELINJESTIL.variabel);
+    for (const ledd of kjedeFor(scenario, valgtId)) {
+      const { observasjon } = ledd;
+      const fra = midtpunkt(observasjon.observertFraPosisjon);
+      merke(fra, ledd.kilde.etikett, "gh-rel", "over", kjedefarge);
+      if (!observasjon.objektPosisjon) continue;
+      const til = midtpunkt(observasjon.objektPosisjon);
+      const kvalitet = observasjon.posisjonskvalitet ?? "ikkeSatt";
+      const fremhevet = ledd.styrende || observasjon.identifikasjon.lokalId === valgtId;
+      linjeMedKontur([fra, til], SIKTELINJESTIL, fremhevet ? 1.5 : 0);
+      if (ledd.radius === 0) {
+        L.marker(til, {
+          icon: L.divIcon({
+            className: "gh-ikon",
+            iconSize: [0, 0],
+            html: `<div class="gh-m" style="--t:${kjedefarge}"><div class="gh-sikte"></div><div class="gh-under gh-merke gh-rel">${esc(
+              kvalitet,
+            )}</div></div>`,
+          }),
+          interactive: false,
+          keyboard: false,
+          zIndexOffset: 350,
+        }).addTo(gruppe);
+      } else if (ledd.radius !== null) {
+        L.circle(til, {
+          radius: ledd.radius,
+          ...tilLeaflet(USIKKERHETSSTIL),
+          interactive: false,
+        }).addTo(gruppe);
+        merke(
+          [til[0] + ledd.radius / 111_320, til[1]],
+          `${kvalitet} · ca. ${ledd.radius} m`,
+          "gh-rel",
+          "over",
+          kjedefarge,
         );
       }
     }
@@ -613,5 +797,12 @@ export default function Kart({
     }
   }, [scenario, register, lag, perspektiv, tidssteg, fremhevEgenEtat, valgtId]);
 
-  return <div ref={beholder} className="h-full w-full" role="application" aria-label="Kart over Ringerike" />;
+  return (
+    <div
+      ref={beholder}
+      className="h-full w-full"
+      role="application"
+      aria-label="Kart over Ringerike"
+    />
+  );
 }

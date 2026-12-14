@@ -24,7 +24,9 @@ const SONEFARGE: Record<TypeFaresone, string> = {
   grønnSone: "--sone-gronn",
 };
 
-export function tiltaksstil(tiltak: Pick<Tiltakslokasjon, "type" | "typeFaresone" | "typeRute" | "aktør">): Kartstil {
+export function tiltaksstil(
+  tiltak: Pick<Tiltakslokasjon, "type" | "typeFaresone" | "typeRute" | "aktør">,
+): Kartstil {
   switch (tiltak.type) {
     case "faresone":
       return {
@@ -41,7 +43,11 @@ export function tiltaksstil(tiltak: Pick<Tiltakslokasjon, "type" | "typeFaresone
     case "sikkerRute":
       return { variabel: "--kart-rute", vekt: 6 };
     case "kjørerute":
-      return { variabel: "--kart-kjorerute", vekt: 6, ...(tiltak.typeRute === "enveis" ? { strek: "16 9" } : {}) };
+      return {
+        variabel: "--kart-kjorerute",
+        vekt: 6,
+        ...(tiltak.typeRute === "enveis" ? { strek: "16 9" } : {}),
+      };
     case "avsperring":
       return { variabel: "--sone-rod", vekt: 8, strek: "5 7", butt: true };
     case "søketeigsone":
@@ -64,12 +70,34 @@ export function skadestedstil(type: TypeSkadested | undefined): Kartstil {
   }
 }
 
-export const HENDELSESOMRÅDESTIL: Kartstil = { variabel: "--kart-hendelsesomrade", vekt: 2.5, fyll: 0.08 };
-export const INNSATSOMRÅDESTIL: Kartstil = { variabel: "--kart-innsatsomrade", vekt: 3, fyll: 0.07 };
+export const HENDELSESOMRÅDESTIL: Kartstil = {
+  variabel: "--kart-hendelsesomrade",
+  vekt: 2.5,
+  fyll: 0.08,
+};
+export const INNSATSOMRÅDESTIL: Kartstil = {
+  variabel: "--kart-innsatsomrade",
+  vekt: 3,
+  fyll: 0.07,
+};
 export const SYNSFELTSTIL: Kartstil = { variabel: "--kart-drone", vekt: 2, fyll: 0.32 };
-export const KONTEKSTSTIL: Kartstil = { variabel: "--kart-kontekst", vekt: 5, strek: "2 9", fyll: 0.15 };
+export const KONTEKSTSTIL: Kartstil = {
+  variabel: "--kart-kontekst",
+  vekt: 5,
+  strek: "2 9",
+  fyll: 0.15,
+};
 export const RUTENETTSTIL: Kartstil = { variabel: "--kart-rutenett", vekt: 1.5, fyll: 0.26 };
 export const OBSERVASJONSLINJESTIL: Kartstil = { variabel: "--kart-objekt", vekt: 2, strek: "3 6" };
+/** Vises bare mens en ressurs, et objekt eller en observasjon er valgt. */
+export const RELASJONSLINJESTIL: Kartstil = { variabel: "--kart-relasjon", vekt: 3, strek: "9 7" };
+export const SIKTELINJESTIL: Kartstil = { variabel: "--kart-objekt", vekt: 2, strek: "5 6" };
+export const USIKKERHETSSTIL: Kartstil = {
+  variabel: "--kart-objekt",
+  vekt: 2.5,
+  strek: "7 7",
+  fyll: 0.1,
+};
 
 /** Framskrivninger er alltid stiplet: tydelig for valgt tidssteg, svak for tidligere tidssteg. */
 export function prognosestil(synlighet: Synlighet, variabel: string, vekt: number): Kartstil {
@@ -79,4 +107,5 @@ export function prognosestil(synlighet: Synlighet, variabel: string, vekt: numbe
 }
 
 /** Fargen på framskrevne skadesteder følger hvor langt fram prognosen gjelder. */
-export const prognosefarge = (timer: number | null) => (timer !== null && timer <= 1 ? "--kart-prognose-1t" : "--kart-prognose-3t");
+export const prognosefarge = (timer: number | null) =>
+  timer !== null && timer <= 1 ? "--kart-prognose-1t" : "--kart-prognose-3t";

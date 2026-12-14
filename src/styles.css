@@ -172,6 +172,7 @@
   --kart-sok: oklch(0.6 0.22 325);
   --kart-drone: oklch(0.8 0.14 200);
   --kart-objekt: oklch(0.7 0.2 325);
+  --kart-relasjon: oklch(0.9 0.2 128);
   --kart-kontekst: oklch(0.82 0.17 80);
   --kart-rutenett: oklch(0.3 0.03 250);
   --bygg-hvit: oklch(0.99 0 0);
@@ -311,6 +312,29 @@
   border-width: 2px;
   font-family: var(--font-mono);
   font-size: 10.5px;
+}
+
+.gh-merke.gh-rel {
+  background: var(--varsel-svart);
+  border-color: var(--t, oklch(1 0 0 / 35%));
+  border-width: 2px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* Trådkors for en observasjon med eksakt posisjon. */
+.gh-sikte {
+  width: 46px;
+  height: 46px;
+  border: 2.5px solid var(--t);
+  border-radius: 9999px;
+  background:
+    linear-gradient(var(--t), var(--t)) center / 100% 2px no-repeat,
+    linear-gradient(var(--t), var(--t)) center / 2px 100% no-repeat;
+  box-shadow: 0 0 0 1.5px var(--kart-kontur), inset 0 0 0 1.5px var(--kart-kontur);
+  pointer-events: none;
 }
 
 .leaflet-bottom {

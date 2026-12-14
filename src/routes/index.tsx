@@ -23,8 +23,15 @@ import {
   timerFram,
   type Tidssteg,
 } from "@/lib/tidslinje";
-import type { Hovedaktør } from "@/types/geografiskeHendelser";
-import { medAktørPerspektiv, validerScenario, type Perspektivendring } from "@/utils/schemaValidation";
+import type { Hovedaktør, Ressurs } from "@/types/geografiskeHendelser";
+import {
+  frigittRessurs,
+  medAktørPerspektiv,
+  medTilgjengelighet,
+  tilordnetHendelse,
+  validerScenario,
+  type Perspektivendring,
+} from "@/utils/schemaValidation";
 
 const Kart = lazy(() => import("@/components/situasjon/Kart"));
 
@@ -72,7 +79,10 @@ function Situasjonsbilde() {
 
   useEffect(() => {
     if (!spiller) return;
-    const tidtaker = window.setInterval(() => setTidssteg(nesteAvspillingssteg), AVSPILLINGSINTERVALL_MS);
+    const tidtaker = window.setInterval(
+      () => setTidssteg(nesteAvspillingssteg),
+      AVSPILLINGSINTERVALL_MS,
+    );
     return () => window.clearInterval(tidtaker);
   }, [spiller]);
 
@@ -89,7 +99,11 @@ function Situasjonsbilde() {
     setTidssteg(steg);
   };
 
-  const endreAktørPerspektiv = (hendelseId: string, aktør: Hovedaktør, endring: Perspektivendring) =>
+  const endreAktørPerspektiv = (
+    hendelseId: string,
+    aktør: Hovedaktør,
+    endring: Perspektivendring,
+  ) =>
     setScenario((forrige) => ({
       ...forrige,
       hendelser: forrige.hendelser.map((h) =>
@@ -97,7 +111,19 @@ function Situasjonsbilde() {
       ),
     }));
 
-  const erHendelse = (id: string) => scenario.hendelser.some((h) => h.identifikasjon.lokalId === id);
+  const endreRessurs = (ressursId: string, endre: (ressurs: Ressurs) => Ressurs) =>
+    setScenario((forrige) => ({
+      ...forrige,
+      ressurser: forrige.ressurser.map((r) =>
+        r.identifikasjon.lokalId === ressursId ? endre(r) : r,
+      ),
+    }));
+
+  const tilordneRessurs = (ressursId: string, hendelseId: string) =>
+    endreRessurs(ressursId, (r) => tilordnetHendelse(r, hendelseId));
+
+  const erHendelse = (id: string) =>
+    scenario.hendelser.some((h) => h.identifikasjon.lokalId === id);
 
   const velg = (id: string) => {
     const oppføring = register.get(id);
@@ -111,17 +137,21 @@ function Situasjonsbilde() {
 
   const velgOgFokuser = (id: string) => {
     const kartlag = register.get(id)?.lag;
-    if (kartlag) setLag((forrige) => (forrige[kartlag] ? forrige : { ...forrige, [kartlag]: true }));
+    if (kartlag)
+      setLag((forrige) => (forrige[kartlag] ? forrige : { ...forrige, [kartlag]: true }));
     const oppføring = register.get(id);
     if (oppføring?.klasse.startsWith("Framskrevet")) {
       const estimert = (oppføring.data as { estimertTidspunkt?: string }).estimertTidspunkt;
-      if (framskrivningssynlighet(timerFram(estimert, SCENARIOTID), tidssteg) === "skjult") velgTidssteg("alle");
+      if (framskrivningssynlighet(timerFram(estimert, SCENARIOTID), tidssteg) === "skjult")
+        velgTidssteg("alle");
     }
     velg(id);
     setFokus((forrige) => ({ id, n: (forrige?.n ?? 0) + 1 }));
   };
 
-  const aktivHendelse = scenario.hendelser.find((h) => h.identifikasjon.lokalId === aktivHendelseId);
+  const aktivHendelse = scenario.hendelser.find(
+    (h) => h.identifikasjon.lokalId === aktivHendelseId,
+  );
   const øvelse = aktivHendelse?.øvelse ? (aktivHendelse.betegnelse ?? "Øvelse") : null;
 
   return (
@@ -143,6 +173,7 @@ function Situasjonsbilde() {
           antallAvvik={antallAvvik}
           onFokus={velgOgFokuser}
           onLag={(id, på) => setLag((forrige) => ({ ...forrige, [id]: på }))}
+          onTilordne={tilordneRessurs}
         />
 
         <main className="relative isolate min-w-0 flex-1">
@@ -164,29 +195,29 @@ function Situasjonsbilde() {
           </ClientOnly>
 
           <div className="absolute left-3 top-3 z-[1000] flex items-start gap-2">
-          <div
-            role="radiogroup"
-            aria-label="Bakgrunnskart"
-            className="flex overflow-hidden rounded-sm border border-border bg-panel shadow-lg"
-          >
-            {BAKGRUNNSKART.map((kart) => (
-              <button
-                key={kart.id}
-                type="button"
-                role="radio"
-                aria-checked={kart.id === bakgrunn}
-                onClick={() => setBakgrunn(kart.id)}
-                className={`border-r border-border px-3 py-1.5 text-xs font-semibold last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
-                  kart.id === bakgrunn
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                }`}
-              >
-                {kart.navn}
-              </button>
-            ))}
-          </div>
-          <Tegnforklaring scenario={scenario} />
+            <div
+              role="radiogroup"
+              aria-label="Bakgrunnskart"
+              className="flex overflow-hidden rounded-sm border border-border bg-panel shadow-lg"
+            >
+              {BAKGRUNNSKART.map((kart) => (
+                <button
+                  key={kart.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={kart.id === bakgrunn}
+                  onClick={() => setBakgrunn(kart.id)}
+                  className={`border-r border-border px-3 py-1.5 text-xs font-semibold last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+                    kart.id === bakgrunn
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  }`}
+                >
+                  {kart.navn}
+                </button>
+              ))}
+            </div>
+            <Tegnforklaring scenario={scenario} />
           </div>
 
           <Tidslinje
@@ -213,9 +244,21 @@ function Situasjonsbilde() {
           <Inspeksjonspanel
             oppføring={valgtId ? (register.get(valgtId) ?? null) : null}
             register={register}
+            scenario={scenario}
             perspektiv={perspektiv}
+            aktivHendelseId={aktivHendelseId}
             onVelg={velgOgFokuser}
             onAktørPerspektiv={endreAktørPerspektiv}
+            ressurshandlinger={{
+              onTilgjengelighet: (id, endring) =>
+                endreRessurs(id, (r) => medTilgjengelighet(r, endring)),
+              onTilordne: tilordneRessurs,
+              onFrigi: (id) => endreRessurs(id, frigittRessurs),
+              onSynsfelt: (id) => {
+                setLag((forrige) => ({ ...forrige, synsfelt: true }));
+                velgOgFokuser(id);
+              },
+            }}
             onLukk={() => setPanelÅpent(false)}
           />
         )}

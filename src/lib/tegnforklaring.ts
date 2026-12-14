@@ -1,9 +1,18 @@
-import { FARGEKODE_BYGG, TYPE_FARESONE, TYPE_RUTE, TYPE_SKADESTED, TYPE_TILTAKSLOKASJON, etikett } from "@/data/codelists";
+import {
+  FARGEKODE_BYGG,
+  TYPE_FARESONE,
+  TYPE_RUTE,
+  TYPE_SKADESTED,
+  TYPE_TILTAKSLOKASJON,
+  etikett,
+} from "@/data/codelists";
 import {
   HENDELSESOMRÅDESTIL,
   INNSATSOMRÅDESTIL,
   KONTEKSTSTIL,
   OBSERVASJONSLINJESTIL,
+  RELASJONSLINJESTIL,
+  USIKKERHETSSTIL,
   RUTENETTSTIL,
   SYNSFELTSTIL,
   prognosestil,
@@ -44,8 +53,10 @@ export const tiltakHarKartsymbol = (tiltak: Pick<Tiltakslokasjon, "type" | "posi
 
 const tiltaksnavn = (tiltak: Tiltakslokasjon) => {
   const type = etikett(TYPE_TILTAKSLOKASJON, tiltak.type);
-  if (tiltak.type === "faresone" && tiltak.typeFaresone) return `${type} · ${etikett(TYPE_FARESONE, tiltak.typeFaresone).toLowerCase()}`;
-  if (tiltak.type === "kjørerute" && tiltak.typeRute) return `${type} · ${etikett(TYPE_RUTE, tiltak.typeRute).toLowerCase()}`;
+  if (tiltak.type === "faresone" && tiltak.typeFaresone)
+    return `${type} · ${etikett(TYPE_FARESONE, tiltak.typeFaresone).toLowerCase()}`;
+  if (tiltak.type === "kjørerute" && tiltak.typeRute)
+    return `${type} · ${etikett(TYPE_RUTE, tiltak.typeRute).toLowerCase()}`;
   return type;
 };
 
@@ -65,18 +76,25 @@ export function aktivTegnforklaring(s: Scenario): AktivTegnforklaring {
     oppføringer: [...brukt].filter((o) => o.kategori === kategori),
   })).filter((gruppe) => gruppe.oppføringer.length > 0);
 
-  const unike = (stiler: Stilforklaring[]) => [...new Map(stiler.map((stil) => [stil.navn, stil])).values()];
+  const unike = (stiler: Stilforklaring[]) => [
+    ...new Map(stiler.map((stil) => [stil.navn, stil])).values(),
+  ];
   const erFlate = (type: string) => type === "Polygon";
 
   const framskrivninger = [
     ...s.hendelsesområder.flatMap((o) => o.scenario.map(() => HENDELSESOMRÅDESTIL)),
     ...s.innsatsområder.flatMap((o) => o.scenario.map(() => INNSATSOMRÅDESTIL)),
   ];
-  const harFramskrivning = framskrivninger.length > 0 || s.skadesteder.some((sk) => sk.framskriving.length > 0);
+  const harFramskrivning =
+    framskrivninger.length > 0 || s.skadesteder.some((sk) => sk.framskriving.length > 0);
 
   const områder: Stilforklaring[] = [
-    ...(s.hendelsesområder.length > 0 ? [{ navn: "Hendelsesområde", stil: HENDELSESOMRÅDESTIL, flate: true }] : []),
-    ...(s.innsatsområder.length > 0 ? [{ navn: "Innsatsområde", stil: INNSATSOMRÅDESTIL, flate: true }] : []),
+    ...(s.hendelsesområder.length > 0
+      ? [{ navn: "Hendelsesområde", stil: HENDELSESOMRÅDESTIL, flate: true }]
+      : []),
+    ...(s.innsatsområder.length > 0
+      ? [{ navn: "Innsatsområde", stil: INNSATSOMRÅDESTIL, flate: true }]
+      : []),
     ...s.skadesteder.map((sk) => ({
       navn: sk.typeSkadested ? etikett(TYPE_SKADESTED, sk.typeSkadested) : "Skadested",
       stil: skadestedstil(sk.typeSkadested),
@@ -84,8 +102,16 @@ export function aktivTegnforklaring(s: Scenario): AktivTegnforklaring {
     })),
     ...(harFramskrivning
       ? [
-          { navn: "Framskrivning for valgt tidssteg", stil: prognosestil("tydelig", "--kart-prognose-1t", 5), flate: false },
-          { navn: "Framskrivning for tidligere tidssteg", stil: prognosestil("svak", "--kart-prognose-1t", 5), flate: false },
+          {
+            navn: "Framskrivning for valgt tidssteg",
+            stil: prognosestil("tydelig", "--kart-prognose-1t", 5),
+            flate: false,
+          },
+          {
+            navn: "Framskrivning for tidligere tidssteg",
+            stil: prognosestil("svak", "--kart-prognose-1t", 5),
+            flate: false,
+          },
         ]
       : []),
   ];
@@ -100,9 +126,27 @@ export function aktivTegnforklaring(s: Scenario): AktivTegnforklaring {
       : []),
     ...s.kontekster
       .filter((k) => k.posisjon.type !== "Point")
-      .map((k) => ({ navn: `Kontekst · ${finnSymbol(kontekstnøkkel(k)).etikett.toLowerCase()}`, stil: KONTEKSTSTIL, flate: erFlate(k.posisjon.type) })),
+      .map((k) => ({
+        navn: `Kontekst · ${finnSymbol(kontekstnøkkel(k)).etikett.toLowerCase()}`,
+        stil: KONTEKSTSTIL,
+        flate: erFlate(k.posisjon.type),
+      })),
     ...(s.observasjoner.some((o) => o.objektPosisjon)
-      ? [{ navn: "Siktlinje fra observasjon til objekt", stil: OBSERVASJONSLINJESTIL, flate: false }]
+      ? [
+          {
+            navn: "Siktlinje fra observasjon til objekt",
+            stil: OBSERVASJONSLINJESTIL,
+            flate: false,
+          },
+          {
+            navn: "Usikkerhetsområde for observasjon (valgt objekt)",
+            stil: USIKKERHETSSTIL,
+            flate: true,
+          },
+        ]
+      : []),
+    ...(s.ressurser.length > 0
+      ? [{ navn: "Relasjonslinje fra valgt ressurs", stil: RELASJONSLINJESTIL, flate: false }]
       : []),
   ];
 

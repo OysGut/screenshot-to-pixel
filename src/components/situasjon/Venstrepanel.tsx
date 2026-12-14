@@ -1,21 +1,22 @@
-import { CheckCircle2, Grid3x3, Layers, TriangleAlert } from "lucide-react";
+import type { ReactNode } from "react";
+import { CheckCircle2, ChevronRight, Grid3x3, Layers, TriangleAlert } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
-import { TILGJENGELIGHET_OPS, etikett } from "@/data/codelists";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  AKTØRFARGE,
   KARTLAG,
   PERSPEKTIVER,
   PRIORITETSFARGE,
   hendelsestype,
-  ressurstype,
   vurderingFor,
   type LagId,
   type Lagvalg,
   type Perspektiv,
 } from "@/lib/situasjonsbilde";
 import type { Hendelse, Scenario } from "@/types/geografiskeHendelser";
-import { SchemaSymbol, hendelsesnøkkel, ressursnøkkel, tonetBakgrunn } from "@/utils/symbolMapper";
+import { SchemaSymbol, hendelsesnøkkel } from "@/utils/symbolMapper";
 import { Merke, Vurderingsmerker, fargevariabel, Øvelsesmerke } from "./Merker";
+import { Objektliste } from "./Objektliste";
+import { Ressursliste } from "./Ressursliste";
 
 interface VenstrepanelProps {
   scenario: Scenario;
@@ -26,6 +27,38 @@ interface VenstrepanelProps {
   antallAvvik: number;
   onFokus: (id: string) => void;
   onLag: (id: LagId, på: boolean) => void;
+  onTilordne: (ressursId: string, hendelseId: string) => void;
+}
+
+const FANER = ["hendelser", "ressurser", "objekter"] as const;
+const FANENAVN: Record<(typeof FANER)[number], string> = {
+  hendelser: "Hendelser",
+  ressurser: "Ressurser",
+  objekter: "Objekter",
+};
+
+function Sammenleggbar({
+  ikon,
+  tittel,
+  antall,
+  children,
+}: {
+  ikon: ReactNode;
+  tittel: string;
+  antall: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className="group border-b border-border">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden />
+        {ikon}
+        <span className="flex-1">{tittel}</span>
+        <span className="font-mono normal-case tracking-normal">{antall}</span>
+      </summary>
+      <div className="pb-3">{children}</div>
+    </details>
+  );
 }
 
 const Seksjonstittel = ({ children }: { children: string }) => (
@@ -43,11 +76,17 @@ export function Venstrepanel({
   antallAvvik,
   onFokus,
   onLag,
+  onTilordne,
 }: VenstrepanelProps) {
   const perspektivnavn = PERSPEKTIVER.find((p) => p.id === perspektiv)?.navn ?? "";
   const iSammensatt = new Set(scenario.sammensatteHendelser.flatMap((s) => s.hendelseIds));
   const frittstående = scenario.hendelser.filter((h) => !iSammensatt.has(h.identifikasjon.lokalId));
-  const frie = scenario.ressurser.filter((r) => r.hendelseId === null);
+  const antall = {
+    hendelser: scenario.hendelser.length,
+    ressurser: scenario.ressurser.length,
+    objekter: scenario.objekter.length,
+  };
+  const lagPå = KARTLAG.filter((kartlag) => lag[kartlag.id]).length;
 
   const hendelseskort = (hendelse: Hendelse) => {
     const id = hendelse.identifikasjon.lokalId;
@@ -65,15 +104,26 @@ export function Venstrepanel({
             aktiv ? "bg-accent" : "bg-card hover:bg-secondary"
           }`}
         >
-          <SchemaSymbol {...hendelsesnøkkel(hendelse)} size={34} kant="var(--f)" className="mx-1 mt-1.5" />
+          <SchemaSymbol
+            {...hendelsesnøkkel(hendelse)}
+            size={34}
+            kant="var(--f)"
+            className="mx-1 mt-1.5"
+          />
           <span className="min-w-0">
-            <span className="block text-sm font-semibold leading-snug text-foreground">{hendelse.betegnelse}</span>
+            <span className="block text-sm font-semibold leading-snug text-foreground">
+              {hendelse.betegnelse}
+            </span>
             <span className="mt-0.5 block truncate text-xs text-muted-foreground">
               {type.klasse} · {type.undertype}
             </span>
             <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
               {hendelse.øvelse && <Øvelsesmerke />}
-              <Vurderingsmerker vurdering={vurdering} perspektiv={perspektiv} aktør={perspektivnavn} />
+              <Vurderingsmerker
+                vurdering={vurdering}
+                perspektiv={perspektiv}
+                aktør={perspektivnavn}
+              />
             </span>
           </span>
         </button>
@@ -82,141 +132,162 @@ export function Venstrepanel({
   };
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col overflow-y-auto border-r border-border bg-panel" aria-label="Hendelser og kartlag">
-      <Seksjonstittel>{`Hendelser · ${perspektivnavn}`}</Seksjonstittel>
-
-      {scenario.sammensatteHendelser.map((sammensatt) => {
-        const id = sammensatt.identifikasjon.lokalId;
-        return (
-          <section key={id} className="mx-3 mb-3 rounded-sm border border-border">
-            <button
-              type="button"
-              onClick={() => onFokus(id)}
-              className={`w-full px-3 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
-                id === valgtId ? "bg-accent" : "bg-secondary hover:bg-accent"
-              }`}
-            >
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-primary">
-                Sammensatt hendelse
+    <aside
+      className="flex w-80 shrink-0 flex-col border-r border-border bg-panel"
+      aria-label="Hendelser, ressurser, objekter og kartlag"
+    >
+      <Tabs defaultValue="hendelser" className="flex min-h-0 flex-1 flex-col gap-0">
+        <TabsList className="mx-3 mt-3 grid h-9 shrink-0 grid-cols-3 rounded-sm bg-secondary">
+          {FANER.map((fane) => (
+            <TabsTrigger key={fane} value={fane} className="gap-1.5 rounded-sm px-1 text-xs">
+              {FANENAVN[fane]}
+              <span className="rounded-sm bg-card px-1 font-mono text-[10px] font-semibold text-foreground">
+                {antall[fane]}
               </span>
-              <span className="block text-sm font-semibold leading-snug text-foreground">{sammensatt.kommentar}</span>
-            </button>
-            <ul className="divide-y divide-border border-t border-border">
-              {scenario.hendelser.filter((h) => sammensatt.hendelseIds.includes(h.identifikasjon.lokalId)).map(hendelseskort)}
-            </ul>
-          </section>
-        );
-      })}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="hendelser" className="mt-0 min-h-0 flex-1 overflow-y-auto pb-3">
+          <Seksjonstittel>{`Hendelser · ${perspektivnavn}`}</Seksjonstittel>
 
-      <ul className="mx-3 divide-y divide-border rounded-sm border border-border">{frittstående.map(hendelseskort)}</ul>
-
-      <Seksjonstittel>Frie ressurser</Seksjonstittel>
-      <ul className="mx-3 divide-y divide-border rounded-sm border border-border">
-        {frie.map((ressurs) => {
-          const id = ressurs.identifikasjon.lokalId;
-          return (
-            <li key={id}>
-              <button
-                type="button"
-                onClick={() => onFokus(id)}
-                className={`flex w-full items-center gap-2 px-3 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
-                  id === valgtId ? "bg-accent" : "bg-card hover:bg-secondary"
-                }`}
-              >
-                <SchemaSymbol {...ressursnøkkel(ressurs)} size={26} bakgrunn={tonetBakgrunn(AKTØRFARGE[ressurs.aktør])} />
-                <span
-                  style={fargevariabel(AKTØRFARGE[ressurs.aktør])}
-                  className="rounded-sm border-2 border-dashed border-(--f) px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground"
+          {scenario.sammensatteHendelser.map((sammensatt) => {
+            const id = sammensatt.identifikasjon.lokalId;
+            return (
+              <section key={id} className="mx-3 mb-3 rounded-sm border border-border">
+                <button
+                  type="button"
+                  onClick={() => onFokus(id)}
+                  className={`w-full px-3 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+                    id === valgtId ? "bg-accent" : "bg-secondary hover:bg-accent"
+                  }`}
                 >
-                  {ressurs.ressursID}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{ressurstype(ressurs)}</span>
-                <span className="text-[11px] font-medium text-foreground">
-                  OPS: {etikett(TILGJENGELIGHET_OPS, ressurs.tilgjengelighetOps).toLowerCase()}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+                  <span className="block text-[10px] font-semibold uppercase tracking-wider text-primary">
+                    Sammensatt hendelse
+                  </span>
+                  <span className="block text-sm font-semibold leading-snug text-foreground">
+                    {sammensatt.kommentar}
+                  </span>
+                </button>
+                <ul className="divide-y divide-border border-t border-border">
+                  {scenario.hendelser
+                    .filter((h) => sammensatt.hendelseIds.includes(h.identifikasjon.lokalId))
+                    .map(hendelseskort)}
+                </ul>
+              </section>
+            );
+          })}
 
-      <h2 className="flex items-center gap-2 px-4 pb-2 pt-5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-        <Layers className="size-3.5" aria-hidden />
-        Kartlag
-      </h2>
-      <ul className="mx-3 divide-y divide-border rounded-sm border border-border bg-card">
-        {KARTLAG.map((kartlag) => (
-          <li key={kartlag.id} className="flex items-center justify-between gap-3 px-3 py-2">
-            <label htmlFor={`lag-${kartlag.id}`} className="min-w-0 text-[13px] leading-snug text-foreground">
-              {kartlag.navn}
-            </label>
-            <Switch
-              id={`lag-${kartlag.id}`}
-              checked={lag[kartlag.id]}
-              onCheckedChange={(på) => onLag(kartlag.id, på)}
-              className="shrink-0"
-            />
-          </li>
-        ))}
-      </ul>
+          <ul className="mx-3 divide-y divide-border rounded-sm border border-border">
+            {frittstående.map(hendelseskort)}
+          </ul>
+        </TabsContent>
+        <TabsContent value="ressurser" className="mt-0 min-h-0 flex-1 overflow-y-auto pb-3">
+          <Ressursliste
+            scenario={scenario}
+            aktivHendelseId={aktivHendelseId}
+            valgtId={valgtId}
+            onFokus={onFokus}
+            onTilordne={onTilordne}
+          />
+        </TabsContent>
+        <TabsContent value="objekter" className="mt-0 min-h-0 flex-1 overflow-y-auto pb-3">
+          <Objektliste scenario={scenario} valgtId={valgtId} onFokus={onFokus} />
+        </TabsContent>
+      </Tabs>
 
-      <h2 className="flex items-center gap-2 px-4 pb-2 pt-5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-        <Grid3x3 className="size-3.5" aria-hidden />
-        Lokale referansesystemer
-      </h2>
-      <ul className="mx-3 divide-y divide-border rounded-sm border border-border">
-        {scenario.lokaleReferansesystemer.map((system) => {
-          const id = system.identifikasjon.lokalId;
-          const hendelse = scenario.hendelser.find((h) => h.identifikasjon.lokalId === system.hendelseId);
-          const innhold =
-            system.typeReferansesystem === "rutenett"
-              ? `${system.referanseruter.length} ruter ${system.referanseruter[0]?.referanse ?? ""}–${system.referanseruter.at(-1)?.referanse ?? ""}`
-              : `${system.fargekodeBygg.length} sider`;
-          return (
-            <li key={id}>
-              <button
-                type="button"
-                onClick={() => onFokus(id)}
-                className={`block w-full px-3 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
-                  id === valgtId ? "bg-accent" : "bg-card hover:bg-secondary"
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-foreground">{system.navn}</span>
-                  {hendelse?.øvelse && <Øvelsesmerke />}
-                  {system.hendelseId === aktivHendelseId && (
-                    <span className="rounded-sm bg-primary px-1 text-[10px] font-bold text-primary-foreground">AKTIV</span>
-                  )}
-                </span>
-                <span className="mt-0.5 block font-mono text-[11px] text-muted-foreground">
-                  typeReferansesystem: <span className="text-json-tekst">{system.typeReferansesystem}</span> – {innhold}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="max-h-[55%] shrink-0 overflow-y-auto border-t border-border">
+        <Sammenleggbar
+          ikon={<Layers className="size-3.5" aria-hidden />}
+          tittel="Kartlag"
+          antall={`${lagPå} av ${KARTLAG.length} på`}
+        >
+          <ul className="mx-3 divide-y divide-border rounded-sm border border-border bg-card">
+            {KARTLAG.map((kartlag) => (
+              <li key={kartlag.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                <label
+                  htmlFor={`lag-${kartlag.id}`}
+                  className="min-w-0 text-[13px] leading-snug text-foreground"
+                >
+                  {kartlag.navn}
+                </label>
+                <Switch
+                  id={`lag-${kartlag.id}`}
+                  checked={lag[kartlag.id]}
+                  onCheckedChange={(på) => onLag(kartlag.id, på)}
+                  className="shrink-0"
+                />
+              </li>
+            ))}
+          </ul>
+        </Sammenleggbar>
+        <Sammenleggbar
+          ikon={<Grid3x3 className="size-3.5" aria-hidden />}
+          tittel="Lokale referansesystemer"
+          antall={String(scenario.lokaleReferansesystemer.length)}
+        >
+          <ul className="mx-3 divide-y divide-border rounded-sm border border-border">
+            {scenario.lokaleReferansesystemer.map((system) => {
+              const id = system.identifikasjon.lokalId;
+              const hendelse = scenario.hendelser.find(
+                (h) => h.identifikasjon.lokalId === system.hendelseId,
+              );
+              const innhold =
+                system.typeReferansesystem === "rutenett"
+                  ? `${system.referanseruter.length} ruter ${system.referanseruter[0]?.referanse ?? ""}–${system.referanseruter.at(-1)?.referanse ?? ""}`
+                  : `${system.fargekodeBygg.length} sider`;
+              return (
+                <li key={id}>
+                  <button
+                    type="button"
+                    onClick={() => onFokus(id)}
+                    className={`block w-full px-3 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+                      id === valgtId ? "bg-accent" : "bg-card hover:bg-secondary"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-foreground">
+                        {system.navn}
+                      </span>
+                      {hendelse?.øvelse && <Øvelsesmerke />}
+                      {system.hendelseId === aktivHendelseId && (
+                        <span className="rounded-sm bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                          AKTIV
+                        </span>
+                      )}
+                    </span>
+                    <span className="mt-0.5 block font-mono text-[11px] text-muted-foreground">
+                      typeReferansesystem:{" "}
+                      <span className="text-json-tekst">{system.typeReferansesystem}</span> –{" "}
+                      {innhold}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Sammenleggbar>
 
-      <div className="mt-auto px-3 pb-3 pt-4">
-        <div className="flex items-start gap-2 rounded-sm border border-border bg-card px-3 py-2 text-xs">
-          {antallAvvik === 0 ? (
-            <CheckCircle2 className="mt-px size-4 shrink-0 text-etat-helse" aria-hidden />
-          ) : (
-            <TriangleAlert className="mt-px size-4 shrink-0 text-prio-hoy" aria-hidden />
-          )}
-          <p className="text-muted-foreground">
-            <span className="font-semibold text-foreground">Skjemavalidering: </span>
-            {antallAvvik === 0
-              ? "alle restriksjoner i applikasjonsskjemaet er oppfylt."
-              : `${antallAvvik} avvik fra applikasjonsskjemaet.`}
-          </p>
-        </div>
-        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 px-1 text-[11px] text-muted-foreground">
-          <span className="font-semibold">Ressursprikker:</span>
-          <span>1. OPS · 2. hendelse</span>
-          <Merke variabel="--tilgj-ledig">ledig</Merke>
-          <Merke variabel="--tilgj-delvis">delvis</Merke>
-          <Merke variabel="--tilgj-opptatt">opptatt</Merke>
+        <div className="px-3 pb-3 pt-3">
+          <div className="flex items-start gap-2 rounded-sm border border-border bg-card px-3 py-2 text-xs">
+            {antallAvvik === 0 ? (
+              <CheckCircle2 className="mt-px size-4 shrink-0 text-etat-helse" aria-hidden />
+            ) : (
+              <TriangleAlert className="mt-px size-4 shrink-0 text-prio-hoy" aria-hidden />
+            )}
+            <p className="text-muted-foreground">
+              <span className="font-semibold text-foreground">Skjemavalidering: </span>
+              {antallAvvik === 0
+                ? "alle restriksjoner i applikasjonsskjemaet er oppfylt."
+                : `${antallAvvik} avvik fra applikasjonsskjemaet.`}
+            </p>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 px-1 text-[11px] text-muted-foreground">
+            <span className="font-semibold">Ressursprikker:</span>
+            <span>1. OPS · 2. hendelse</span>
+            <Merke variabel="--tilgj-ledig">ledig</Merke>
+            <Merke variabel="--tilgj-delvis">delvis</Merke>
+            <Merke variabel="--tilgj-opptatt">opptatt</Merke>
+          </div>
         </div>
       </div>
     </aside>
