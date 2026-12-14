@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1300 1300">
+  <!-- Generator: Adobe Illustrator 29.3.1, SVG Export Plug-In . SVG Version: 2.1.0 Build 151)  -->
+  <defs>
+    <style>
+      .st0 {
+        stroke-dasharray: 125.6 125.6;
+      }
+
+      .st0, .st1 {
+        fill: none;
+        stroke: #010101;
+        stroke-miterlimit: 10;
+        stroke-width: 50px;
+      }
+    </style>
+  </defs>
+  <g id="Layer_11">
+    <g>
+      <polyline class="st1" points="25 85 25 25 85 25"/>
+      <line class="st0" x1="210.6" y1="25" x2="1152.2" y2="25"/>
+      <polyline class="st1" points="1215 25 1275 25 1275 85"/>
+      <line class="st0" x1="1275" y1="210.6" x2="1275" y2="1152.2"/>
+      <polyline class="st1" points="1275 1215 1275 1275 1215 1275"/>
+      <line class="st0" x1="1089.4" y1="1275" x2="147.8" y2="1275"/>
+      <polyline class="st1" points="85 1275 25 1275 25 1215"/>
+      <line class="st0" x1="25" y1="1089.4" x2="25" y2="147.8"/>
+    </g>
+  </g>
+</svg>

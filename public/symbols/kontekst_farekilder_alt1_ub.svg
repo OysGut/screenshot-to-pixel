@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1852.6 1852.6">
+  <!-- Generator: Adobe Illustrator 29.3.0, SVG Export Plug-In . SVG Version: 2.1.0 Build 146)  -->
+  <defs>
+    <style>
+      .st0 {
+        fill: #010101;
+      }
+
+      .st1 {
+        fill: none;
+        stroke: #010101;
+        stroke-miterlimit: 10;
+        stroke-width: 60px;
+      }
+    </style>
+  </defs>
+  <g id="Layer_11" data-name="Layer_1">
+    <g id="Layer_11">
+      <g id="Layer_111" data-name="Layer_11">
+        <g id="Layer_111">
+          <rect class="st1" x="301.3" y="301.3" width="1250" height="1250" transform="translate(-383.7 926.3) rotate(-45)"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="Layer_2">
+    <path class="st0" d="M881.9,1109.9l-41.1-418.5v-193.5h171v193.5l-40.5,418.5h-89.4ZM847.6,1322.5v-158.1h158.1v158.1h-158.1Z"/>
+  </g>
+</svg>
