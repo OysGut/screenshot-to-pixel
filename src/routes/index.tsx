@@ -13,7 +13,6 @@ import {
 import { ClientOnly, createFileRoute } from "@tanstack/react-router";
 import type { Map as Leafletkart } from "leaflet";
 import {
-  Brush,
   ChevronUp,
   PanelLeftClose,
   PanelLeftOpen,
@@ -25,7 +24,9 @@ import {
 import { toast } from "sonner";
 
 import { SchemaModelExplorer } from "@/components/SchemaModelExplorer";
-import { SymbolAdminModal } from "@/components/SymbolAdminModal";
+import { AdminModal, type Adminfane } from "@/components/admin/AdminModal";
+import { AuthProvider } from "@/context/AuthContext";
+import { endringslogg } from "@/lib/endringslogg";
 import { SymbolRegistryProvider, useSymbolRegistry } from "@/context/SymbolRegistryContext";
 import { STANDARD_LABEL_MODE, type LabelMode } from "@/lib/etiketter";
 import { symbolrammer } from "@/utils/symbolFrameExtractor";
@@ -52,6 +53,7 @@ import { PAKKEFARGE } from "@/data/schemaGraph";
 import {
   ALLE_LAG_PÅ,
   BAKGRUNNSKART,
+  RINGERIKE_OVERSIKT,
   alleKoordinater,
   byggRegister,
   type BakgrunnId,
@@ -110,6 +112,7 @@ function Situasjonsbilde() {
   const [valgtId, setValgtId] = useState<string | null>(null);
   const register = useMemo(() => byggRegister(scenario), [scenario]);
   return (
+    <AuthProvider>
     <SymbolRegistryProvider>
       <SchemaExplorerProvider scenario={scenario} register={register} selectedId={valgtId}>
         <Løsning
@@ -121,6 +124,7 @@ function Situasjonsbilde() {
         />
       </SchemaExplorerProvider>
     </SymbolRegistryProvider>
+    </AuthProvider>
   );
 }
 
@@ -153,8 +157,14 @@ function Løsning({
   const [aktivHendelseId, setAktivHendelseId] = useState<string | null>(null);
   const [fokus, setFokus] = useState<{ id: string; n: number; minZoom?: number } | null>(null);
   const [labelMode, setLabelMode] = useState<LabelMode>(STANDARD_LABEL_MODE);
-  const [symbolAdminÅpen, setSymbolAdminÅpen] = useState(false);
-  const { customSymbols, customCount, symbolScale } = useSymbolRegistry();
+  const [adminÅpen, setAdminÅpen] = useState(false);
+  const [adminfane, setAdminfane] = useState<Adminfane>("symboler");
+  const åpneSymbolAdmin = () => {
+    setAdminfane("symboler");
+    setAdminÅpen(true);
+  };
+  const logg = useMemo(() => endringslogg(ringerikeScenario, scenario), [scenario]);
+  const { customSymbols, symbolScale } = useSymbolRegistry();
   /* Kartet tegner markørene på nytt når et symbol byttes og når rammen til en SVG er lest. */
   const rammeversjon = useSyncExternalStore(
     symbolrammer.abonner,
@@ -243,7 +253,7 @@ function Løsning({
 
   /* Fra Symbol-admin: vinduet lukkes og kartet zoomer inn til objektet som bruker symbolet. */
   const seSymbolIKartet = (id: string) => {
-    setSymbolAdminÅpen(false);
+    setAdminÅpen(false);
     velgOgFokuser(id);
     setFokus((forrige) => ({ id, n: (forrige?.n ?? 0) + 1, minZoom: SYMBOL_MIN_ZOOM }));
   };
@@ -275,6 +285,7 @@ function Løsning({
     modelViewMode,
     setModelViewMode,
     schemaFocus,
+    clearSchemaFocus,
     matchingInstanceIds,
     activeInstanceId,
     spotlightActive,
@@ -390,6 +401,26 @@ function Løsning({
           retning: nedstrøms(værtime.vindretning),
         }
       : null;
+  /* Nullstiller alt brukeren har lagt inn eller endret. Symbolregisteret røres ikke. */
+  const nullstillScenario = () => {
+    setAdminÅpen(false);
+    registrering.avbryt();
+    setScenario(structuredClone(ringerikeScenario));
+    setValgtId(null);
+    setAktivHendelseId(null);
+    setNyttValg(null);
+    setFokus(null);
+    setSpiller(false);
+    setTidssteg("nå");
+    setPerspektiv("felles");
+    vær.velgModus("tørke");
+    clearSchemaFocus();
+    leafletkart?.flyTo(RINGERIKE_OVERSIKT.senter, RINGERIKE_OVERSIKT.zoom, { duration: 1.4 });
+    toast.success("Scenariet er nullstilt til opprinnelig Ringerike-tilstand", {
+      description: "Egendefinerte SVG-symboler er beholdt urørt.",
+    });
+  };
+
   const visRessurs = (ressursID: string) => {
     const ressurs = scenario.ressurser.find((r) => "ressursID" in r && r.ressursID === ressursID);
     if (ressurs) velgOgFokuser(ressurs.identifikasjon.lokalId);
@@ -404,14 +435,19 @@ function Løsning({
         onFremhevEgenEtat={setFremhevEgenEtat}
         øvelse={øvelse}
         onRegistrer={registrering.åpne}
+        onAdmin={() => setAdminÅpen(true)}
         vær={{ panelÅpent: vær.panelÅpent, sammendrag: værsammendrag, onVeksle: vær.vekslePanel }}
       />
       <Registreringsdialog reg={registrering} scenario={scenario} />
-      <SymbolAdminModal
-        åpen={symbolAdminÅpen}
-        onÅpen={setSymbolAdminÅpen}
+      <AdminModal
+        åpen={adminÅpen}
+        onÅpen={setAdminÅpen}
+        fane={adminfane}
+        onFane={setAdminfane}
         register={register}
+        logg={logg}
         onSeIKartet={seSymbolIKartet}
+        onNullstill={nullstillScenario}
       />
       {xrayMode && <div className="gh-xray-kant" aria-hidden />}
       <div className="flex min-h-0 flex-1">
@@ -561,24 +597,8 @@ function Løsning({
                     </div>
                     <Tegnforklaring
                       scenario={scenario}
-                      onSymbolAdmin={() => setSymbolAdminÅpen(true)}
+                      onSymbolAdmin={åpneSymbolAdmin}
                     />
-                    <button
-                      type="button"
-                      onClick={() => setSymbolAdminÅpen(true)}
-                      className={kartknapp}
-                    >
-                      <Brush className="size-4" aria-hidden />
-                      Symbol-admin
-                      {customCount > 0 && (
-                        <span
-                          aria-label={`${customCount} egendefinerte symboler`}
-                          className="rounded-full bg-(--spot) px-1.5 text-[10px] font-bold leading-4 text-varsel-svart"
-                        >
-                          {customCount}
-                        </span>
-                      )}
-                    </button>
                     <Skjemamerknader />
                   </div>
                 )}

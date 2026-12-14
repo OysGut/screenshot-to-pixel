@@ -89,7 +89,8 @@ export function sanitizeSvg(tekst: string): string | null {
   return new XMLSerializer().serializeToString(rot);
 }
 
-export type Svgresultat = { ok: true; dataUrl: string } | { ok: false; feil: string };
+export type Svgresultat =
+  { ok: true; dataUrl: string; svg: string } | { ok: false; feil: string };
 
 /** Gjør innholdet i en opplastet fil om til en trygg data-URL. */
 export function svgFraTekst(filnavn: string, tekst: string): Svgresultat {
@@ -98,7 +99,73 @@ export function svgFraTekst(filnavn: string, tekst: string): Svgresultat {
     return { ok: false, feil: `${filnavn} er større enn ${MAKS_SVG_BYTE / 1000} kB.` };
   const trygg = sanitizeSvg(tekst);
   if (!trygg) return { ok: false, feil: `${filnavn} inneholder ikke en gyldig <svg>-rot.` };
-  return { ok: true, dataUrl: svgTilDataUrl(trygg) };
+  return { ok: true, dataUrl: svgTilDataUrl(trygg), svg: trygg };
+}
+
+/* ───────────── Globale symboler i skyen ───────────── */
+
+/** Innstillingen i `app_settings` som holder standard symbolstørrelse for alle besøkende. */
+export const GLOBAL_SKALA_NØKKEL = "default_symbol_scale";
+
+/** Kolonnene appen leser fra `custom_symbols`. */
+export interface Symbolrad {
+  code_key: string;
+  file_name: string;
+  svg_content: string;
+  updated_at: string;
+}
+
+/** SVG-teksten i en data-URL laget av `svgTilDataUrl`, eller null når den ikke lar seg lese. */
+export function svgFraDataUrl(dataUrl: string): string | null {
+  try {
+    return decodeURIComponent(dataUrl.slice(dataUrl.indexOf(",") + 1));
+  } catch {
+    return null;
+  }
+}
+
+/** Raden som lagres for en kodelisteverdi. Nøkkelen er «kategori/kodeliste/kode». */
+export function radFor(codeKey: string, fileName: string, svg: string) {
+  const deler = codeKey.split("/");
+  return {
+    code_key: codeKey,
+    category: deler[0] ?? "",
+    code: deler[deler.length - 1] ?? "",
+    file_name: fileName,
+    svg_content: svg,
+  };
+}
+
+/**
+ * Gjør rader fra skyen om til symboler. Hver SVG vaskes på nytt i nettleseren, og rader med
+ * ukjent nøkkel eller ugyldig innhold hoppes over, slik at standardsymbolet brukes i stedet.
+ */
+export function symbolerFraRader(
+  rader: readonly Symbolrad[],
+  kjentNøkkel: (codeKey: string) => boolean,
+): Record<string, CustomSymbol> {
+  const symboler: Record<string, CustomSymbol> = {};
+  for (const rad of rader) {
+    if (!kjentNøkkel(rad.code_key) || rad.svg_content.length > MAKS_SVG_BYTE) continue;
+    const svg = sanitizeSvg(rad.svg_content);
+    if (!svg) continue;
+    symboler[rad.code_key] = {
+      codeKey: rad.code_key,
+      fileName: rad.file_name,
+      dataUrl: svgTilDataUrl(svg),
+      updatedAt: rad.updated_at,
+    };
+  }
+  return symboler;
+}
+
+/** Sant når to sett viser de samme filene, slik at kartet slipper å tegnes på nytt. */
+export function sammeSymboler(a: CustomSymbols, b: CustomSymbols): boolean {
+  const nøkler = Object.keys(a);
+  return (
+    nøkler.length === Object.keys(b).length &&
+    nøkler.every((n) => a[n]?.dataUrl === b[n]?.dataUrl && a[n]?.fileName === b[n]?.fileName)
+  );
 }
 
 /* ───────────── Symbolpakke (eksport og import) ───────────── */

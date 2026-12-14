@@ -1,4 +1,5 @@
-import { ArrowUp, Droplet, Plus, Radar, ScanLine, Wind, Workflow } from "lucide-react";
+import { ArrowUp, Droplet, Plus, Radar, ScanLine, ShieldCheck, Wind, Workflow } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import { SchemaSpotlight } from "@/components/SchemaSpotlight";
 import { Switch } from "@/components/ui/switch";
 import { useSchemaExplorer } from "@/context/SchemaExplorerContext";
@@ -13,6 +14,7 @@ interface ToppfeltProps {
   onFremhevEgenEtat: (på: boolean) => void;
   øvelse: string | null;
   onRegistrer: () => void;
+  onAdmin: () => void;
   vær: {
     panelÅpent: boolean;
     /** Kort oppsummering når minst ett værlag er på. retning er dit vinden blåser, i grader. */
@@ -28,8 +30,10 @@ export function Toppfelt({
   onFremhevEgenEtat,
   øvelse,
   onRegistrer,
+  onAdmin,
   vær,
 }: ToppfeltProps) {
+  const { erAdmin } = useAuth();
   const etatValgt = perspektiv !== "felles";
   const { modelViewMode, setModelViewMode, xrayMode, setXrayMode } = useSchemaExplorer();
   const toppknapp =
@@ -200,6 +204,22 @@ export function Toppfelt({
               })}
             </div>
           </SchemaSpotlight>
+          <button
+            type="button"
+            onClick={onAdmin}
+            title={erAdmin ? "Admin – innlogget som administrator" : "Admin"}
+            className="relative ml-1 flex shrink-0 items-center gap-1.5 rounded-sm border border-transparent px-2 py-2 text-xs font-medium text-muted-foreground hover:border-border hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <ShieldCheck className="size-4" aria-hidden />
+            Admin
+            {erAdmin && (
+              <span
+                role="img"
+                aria-label="Innlogget som administrator"
+                className="absolute right-0.5 top-0.5 size-2 rounded-full bg-admin"
+              />
+            )}
+          </button>
         </div>
       </div>
     </header>

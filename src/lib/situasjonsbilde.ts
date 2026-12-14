@@ -584,3 +584,6 @@ export function alleKoordinater(geometri: GeoJSON.Geometry): GeoJSON.Position[] 
       return geometri.geometries.flatMap(alleKoordinater);
   }
 }
+
+/** Utsnittet kartet åpner med og vender tilbake til når scenariet nullstilles: [bredde, lengde]. */
+export const RINGERIKE_OVERSIKT = { senter: [60.189, 10.295] as [number, number], zoom: 12 };

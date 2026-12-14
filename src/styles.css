@@ -77,6 +77,7 @@
   --color-etat-brann: var(--etat-brann);
   --color-etat-helse: var(--etat-helse);
   --color-etat-hrs: var(--etat-hrs);
+  --color-admin: var(--admin);
   --color-prio-hoy: var(--prio-hoy);
   --color-prio-middels: var(--prio-middels);
   --color-prio-lav: var(--prio-lav);
@@ -201,6 +202,7 @@
   --modell-linje: oklch(0.76 0.03 250);
   --modell-type: oklch(0.82 0.09 215);
   --spot: oklch(0.83 0.14 205);
+  --admin: oklch(0.76 0.17 160);
   --spot-aktiv: oklch(0.84 0.16 84);
 
   /* Røntgenvisning */

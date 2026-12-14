@@ -12,6 +12,7 @@ import {
   FileUp,
   MapPin,
   RotateCcw,
+  Save,
   Search,
   Upload,
   UploadCloud,
@@ -29,13 +30,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { lesFilSomTekst, useSymbolRegistry } from "@/context/SymbolRegistryContext";
@@ -114,6 +108,7 @@ function Symbolkort({
   egenFil,
   ramme,
   kartId,
+  kanEndre,
   onFil,
   onTilbakestill,
   onSeIKartet,
@@ -123,6 +118,8 @@ function Symbolkort({
   /** Ytterformen og rammefargen fokuspulsen bruker for dette symbolet. */
   ramme: SymbolFrame;
   kartId: string | null;
+  /** Bare administrator får bytte og tilbakestille; andre ser symbolet skrivebeskyttet. */
+  kanEndre: boolean;
   onFil: (fil: File) => void;
   onTilbakestill: () => void;
   onSeIKartet: (id: string) => void;
@@ -135,7 +132,7 @@ function Symbolkort({
       data-testid={`symbolkort-${codeKeyFor(o)}`}
       data-dra={drar}
       onDragOver={(hendelse) => {
-        if (!harFiler(hendelse)) return;
+        if (!kanEndre || !harFiler(hendelse)) return;
         hendelse.preventDefault();
         hendelse.stopPropagation();
         setDrar(true);
@@ -146,7 +143,7 @@ function Symbolkort({
         hendelse.stopPropagation();
         setDrar(false);
         const [fil] = [...hendelse.dataTransfer.files];
-        if (fil) onFil(fil);
+        if (fil && kanEndre) onFil(fil);
       }}
       className="gh-symbolkort flex gap-3 rounded-md border border-border bg-card p-2.5"
     >
@@ -185,6 +182,8 @@ function Symbolkort({
           )}
         </div>
         <div className="mt-auto flex flex-wrap gap-1.5">
+          {kanEndre && (
+            <>
           <input
             ref={filvelger}
             type="file"
@@ -201,13 +200,15 @@ function Symbolkort({
             <Upload className="size-3.5" aria-hidden />
             Bytt SVG
           </button>
+            </>
+          )}
           {kartId && (
             <button type="button" onClick={() => onSeIKartet(kartId)} className={knapp}>
               <MapPin className="size-3.5" aria-hidden />
               Se i kartet
             </button>
           )}
-          {egenFil && (
+          {egenFil && kanEndre && (
             <button type="button" onClick={onTilbakestill} className={knapp}>
               <RotateCcw className="size-3.5" aria-hidden />
               Tilbakestill
@@ -245,16 +246,16 @@ function Bryter({
   );
 }
 
-interface SymbolAdminModalProps {
-  åpen: boolean;
-  onÅpen: (åpen: boolean) => void;
+interface SymbolAdminProps {
+  /** Usann for innloggede uten administratorrolle: alt som endrer symbolene er skjult. */
+  kanEndre: boolean;
   register: Register;
   /** Lukker vinduet og viser objektet i kartet. */
   onSeIKartet: (id: string) => void;
 }
 
-/** Bytter ut kartsymboler med egne SVG-filer, med virkning overalt i appen med en gang. */
-export function SymbolAdminModal({ åpen, onÅpen, register, onSeIKartet }: SymbolAdminModalProps) {
+/** Bytter ut kartsymboler med egne SVG-filer som publiseres for alle besøkende. */
+export function SymbolAdmin({ kanEndre, register, onSeIKartet }: SymbolAdminProps) {
   const reg = useSymbolRegistry();
   const [søk, setSøk] = useState("");
   const [fane, setFane] = useState<Fane>("Alle");
@@ -296,8 +297,8 @@ export function SymbolAdminModal({ åpen, onÅpen, register, onSeIKartet }: Symb
 
   const byttEn = async (o: Symboloppføring, fil: File) => {
     try {
-      const svar = reg.setCustomSymbol([codeKeyFor(o)], fil.name, await lesFilSomTekst(fil));
-      if (svar.ok) toast.success(`Nytt symbol for ${o.etikett}`);
+      const svar = await reg.setCustomSymbol([codeKeyFor(o)], fil.name, await lesFilSomTekst(fil));
+      if (svar.ok) toast.success(`Symbol publisert for alle brukere: ${o.etikett}`);
       else toast.error(svar.feil);
     } catch {
       toast.error(`Kunne ikke lese ${fil.name}.`);
@@ -321,7 +322,7 @@ export function SymbolAdminModal({ åpen, onÅpen, register, onSeIKartet }: Symb
     const match = matchFiler([...tekster.keys()]);
     const treff: Masseresultat["treff"] = [];
     for (const { fil, codeKeys } of match.treff) {
-      const svar = reg.setCustomSymbol(codeKeys, fil, tekster.get(fil) ?? "");
+      const svar = await reg.setCustomSymbol(codeKeys, fil, tekster.get(fil) ?? "");
       if (svar.ok) treff.push({ fil, etiketter: codeKeys.map(etikettFor) });
       else feil.push(svar.feil);
     }
@@ -332,16 +333,18 @@ export function SymbolAdminModal({ åpen, onÅpen, register, onSeIKartet }: Symb
       feil,
     });
     setMasseÅpen(true);
+    if (treff.length > 0) toast.success(`${treff.length} symbolfiler publisert for alle brukere`);
   };
 
-  const kobleManuelt = (fil: string, tekst: string) => {
+  const kobleManuelt = async (fil: string, tekst: string) => {
     const codeKey = manuell[fil];
     if (!codeKey) return;
-    const svar = reg.setCustomSymbol([codeKey], fil, tekst);
+    const svar = await reg.setCustomSymbol([codeKey], fil, tekst);
     if (!svar.ok) {
       toast.error(svar.feil);
       return;
     }
+    toast.success(`Symbol publisert for alle brukere: ${etikettFor(codeKey)}`);
     setResultat((r) =>
       r
         ? {
@@ -355,14 +358,13 @@ export function SymbolAdminModal({ åpen, onÅpen, register, onSeIKartet }: Symb
 
   const importer = async (fil: File) => {
     try {
-      const svar = reg.importPackage(await lesFilSomTekst(fil));
+      const svar = await reg.importPackage(await lesFilSomTekst(fil));
       if (!svar.ok) {
         toast.error(svar.feil);
         return;
       }
-      const antall = Object.keys(svar.tilstand.customSymbols).length;
       toast.success(
-        `Importerte ${antall} symboler${svar.forkastet > 0 ? ` · ${svar.forkastet} hoppet over` : ""}`,
+        `${svar.antall} symboler publisert for alle brukere${svar.forkastet > 0 ? ` · ${svar.forkastet} hoppet over` : ""}`,
       );
     } catch {
       toast.error(`Kunne ikke lese ${fil.name}.`);
@@ -370,6 +372,35 @@ export function SymbolAdminModal({ åpen, onÅpen, register, onSeIKartet }: Symb
   };
 
   const prosent = Math.round(reg.symbolScale * 100);
+
+  const tilbakestill = async (o: Symboloppføring) => {
+    const feil = await reg.resetSymbol(codeKeyFor(o));
+    if (feil) toast.error(feil);
+    else toast.success(`Tilbakestilt for alle brukere: ${o.etikett}`);
+  };
+
+  const tilbakestillAlle = async () => {
+    const feil = await reg.resetAll();
+    if (feil) {
+      toast.error(feil);
+      return;
+    }
+    setResultat(null);
+    toast.success("Alle symboler er tilbakestilt til originalene for alle brukere");
+  };
+
+  const lagreGlobalStørrelse = async () => {
+    const feil = await reg.saveGlobalScale();
+    if (feil) toast.error(feil);
+    else toast.success(`${prosent} % er lagret som global standardstørrelse`);
+  };
+
+  const publiserEldre = async () => {
+    const antall = reg.legacyCount;
+    const feil = await reg.publishLegacy();
+    if (feil) toast.error(feil);
+    else toast.success(`${antall} symboler fra denne nettleseren er publisert for alle brukere`);
+  };
 
   /* Rammene leses fra SVG-filene i bakgrunnen; kortene oppdateres når de er klare. */
   useSyncExternalStore(symbolrammer.abonner, symbolrammer.versjon, symbolrammer.versjon);
@@ -379,19 +410,38 @@ export function SymbolAdminModal({ åpen, onÅpen, register, onSeIKartet }: Symb
   };
 
   return (
-    <Dialog open={åpen} onOpenChange={onÅpen}>
-      <DialogContent
+      <div
         onDragOver={(hendelse) => hendelse.preventDefault()}
         onDrop={(hendelse) => hendelse.preventDefault()}
-        className="flex h-[90vh] max-w-[1180px] flex-col gap-0 overflow-hidden p-0"
+        className="flex min-h-0 flex-1 flex-col"
       >
-        <DialogHeader className="border-b border-border px-5 py-3">
-          <DialogTitle>Symbol-admin</DialogTitle>
-          <DialogDescription>
-            Bytt kartsymboler med egne SVG-filer. Endringene vises med en gang i kart, paneler,
-            tegnforklaring, registrering og datamodell, og lagres i denne nettleseren.
-          </DialogDescription>
-        </DialogHeader>
+        {kanEndre ? (
+          <p className="border-b border-border px-5 py-2 text-xs text-muted-foreground">
+            Bytt kartsymboler med egne SVG-filer. Endringene lagres sentralt og vises for alle
+            besøkende i kart, paneler, tegnforklaring, registrering og datamodell.
+          </p>
+        ) : (
+          <p
+            role="note"
+            className="mx-5 mt-3 rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground"
+          >
+            Du er innlogget uten administratorrettigheter. Kun{" "}
+            <code className="font-mono text-(--spot)">oystein@gutu.no</code> kan endre de globale
+            SVG-symbolene.
+          </p>
+        )}
+        {kanEndre && reg.legacyCount > 0 && (
+          <div className="flex flex-wrap items-center gap-3 border-b border-border bg-card px-5 py-2 text-xs text-foreground">
+            <span>
+              {reg.legacyCount} egendefinerte symboler fra før skylagringen ligger fortsatt bare i
+              denne nettleseren.
+            </span>
+            <button type="button" onClick={() => void publiserEldre()} className={knapp}>
+              <UploadCloud className="size-3.5" aria-hidden />
+              Publiser dem for alle brukere
+            </button>
+          </div>
+        )}
 
         <div className="flex flex-col gap-2.5 border-b border-border bg-panel px-5 py-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -417,6 +467,8 @@ export function SymbolAdminModal({ åpen, onÅpen, register, onSeIKartet }: Symb
               <Download className="size-3.5" aria-hidden />
               Eksporter (.json)
             </button>
+            {kanEndre && (
+              <>
             <input
               ref={importvelger}
               type="file"
@@ -437,31 +489,31 @@ export function SymbolAdminModal({ åpen, onÅpen, register, onSeIKartet }: Symb
               <AlertDialogTrigger asChild>
                 <button type="button" disabled={reg.customCount === 0} className={knapp}>
                   <RotateCcw className="size-3.5" aria-hidden />
-                  Tilbakestill alle
+                  Tilbakestill symboler til original
                 </button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Tilbakestille alle symboler?</AlertDialogTitle>
+                  <AlertDialogTitle>
+                    Tilbakestille symboler til original i public/symbols?
+                  </AlertDialogTitle>
                   <AlertDialogDescription>
-                    {reg.customCount} egendefinerte symboler fjernes, og kartet går tilbake til
-                    originalene i public/symbols/. Symbolstørrelsen beholdes.
+                    {reg.customCount} egendefinerte symboler slettes for alle brukere, og kartet går
+                    tilbake til originalene i public/symbols/. Symbolstørrelsen beholdes.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Avbryt</AlertDialogCancel>
                   <AlertDialogAction
-                    onClick={() => {
-                      reg.resetAll();
-                      setResultat(null);
-                      toast.success("Alle symboler er tilbakestilt");
-                    }}
+                    onClick={() => void tilbakestillAlle()}
                   >
                     Tilbakestill alle
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
+              </>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -520,11 +572,24 @@ export function SymbolAdminModal({ åpen, onÅpen, register, onSeIKartet }: Symb
               >
                 100 %
               </button>
+              {kanEndre && (
+                <button
+                  type="button"
+                  onClick={() => void lagreGlobalStørrelse()}
+                  disabled={reg.symbolScale === reg.globalSymbolScale}
+                  title={`Global standard nå: ${Math.round(reg.globalSymbolScale * 100)} %`}
+                  className={knapp}
+                >
+                  <Save className="size-3.5" aria-hidden />
+                  Lagre som global standardstørrelse
+                </button>
+              )}
             </div>
           </div>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
+          {kanEndre && (
           <section
             aria-label="Masseopplasting"
             className="mb-3 rounded-md border border-border bg-card"
@@ -639,7 +704,7 @@ export function SymbolAdminModal({ åpen, onÅpen, register, onSeIKartet }: Symb
                               <button
                                 type="button"
                                 disabled={!manuell[u.fil]}
-                                onClick={() => kobleManuelt(u.fil, u.tekst)}
+                                onClick={() => void kobleManuelt(u.fil, u.tekst)}
                                 className={knapp}
                               >
                                 Koble
@@ -665,6 +730,7 @@ export function SymbolAdminModal({ åpen, onÅpen, register, onSeIKartet }: Symb
               </div>
             )}
           </section>
+          )}
 
           <p className="mb-2 text-xs text-muted-foreground" role="status">
             Viser {synlige.length} av {SYMBOLOPPFØRINGER.length} symboler · {reg.customCount}{" "}
@@ -685,8 +751,9 @@ export function SymbolAdminModal({ åpen, onÅpen, register, onSeIKartet }: Symb
                     egenFil={reg.customSymbols[codeKey]?.fileName ?? null}
                     ramme={rammen(o)}
                     kartId={iBruk.get(codeKey) ?? null}
+                    kanEndre={kanEndre}
                     onFil={(fil) => void byttEn(o, fil)}
-                    onTilbakestill={() => reg.resetSymbol(codeKey)}
+                    onTilbakestill={() => void tilbakestill(o)}
                     onSeIKartet={onSeIKartet}
                   />
                 );
@@ -694,7 +761,6 @@ export function SymbolAdminModal({ åpen, onÅpen, register, onSeIKartet }: Symb
             </ul>
           )}
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
   );
 }

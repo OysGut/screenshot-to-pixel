@@ -30,6 +30,7 @@ import {
   type Lagvalg,
   type Perspektiv,
   type Register,
+  RINGERIKE_OVERSIKT,
 } from "@/lib/situasjonsbilde";
 import {
   HENDELSESOMRÅDESTIL,
@@ -113,8 +114,6 @@ function lagBakgrunn(id: BakgrunnId): L.TileLayer {
 }
 
 const VÆRRUTE = "vaer";
-
-const SENTRUM: L.LatLngTuple = [60.189, 10.295];
 
 const tilLatLng = (c: GeoJSON.Position): L.LatLngTuple => [c[1] ?? 0, c[0] ?? 0];
 
@@ -282,8 +281,8 @@ export default function Kart({
     const element = beholder.current;
     if (!element) return;
     const map = L.map(element, {
-      center: SENTRUM,
-      zoom: 12,
+      center: RINGERIKE_OVERSIKT.senter,
+      zoom: RINGERIKE_OVERSIKT.zoom,
       zoomControl: false,
       minZoom: 8,
       maxZoom: 18,
