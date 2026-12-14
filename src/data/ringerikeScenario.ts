@@ -179,7 +179,7 @@ const hendelser: Hendelse[] = [
     betegnelse: "Skogbrann Eggemoen sør",
     opphavsaktør: "brann",
     beskrivelse:
-      "Skogbrann i furumo sør for Eggemoen flyplass. Frisk bris fra nordvest, spredning mot sør og øst.",
+      "Skogbrann i furumo sør for Eggemoen flyplass. Frisk bris fra nordøst, spredning mot sør og sørvest.",
     ...perspektiver(
       { aktør: "brann", prioritet: "høy", kompleksitet: "komplisert" },
       { aktør: "politi", prioritet: "middels", kompleksitet: "komplisert" },
@@ -377,7 +377,7 @@ export const ringerikeScenario: Scenario = {
             [10.292, 60.178],
             [10.282, 60.2],
           ]),
-          beskrivelse: "Forventet røykpåvirkning om tre timer med vind fra nordvest. Røyk kan drive mot Hønefoss.",
+          beskrivelse: "Forventet røykpåvirkning om tre timer med vind fra nordøst. Røyk kan drive mot Hønefoss.",
           estimertTidspunkt: t(NÅ + 180),
         },
       ],

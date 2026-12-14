@@ -109,3 +109,43 @@ export function prognosestil(synlighet: Synlighet, variabel: string, vekt: numbe
 /** Fargen på framskrevne skadesteder følger hvor langt fram prognosen gjelder. */
 export const prognosefarge = (timer: number | null) =>
   timer !== null && timer <= 1 ? "--kart-prognose-1t" : "--kart-prognose-3t";
+
+/* ───────────── Værlag: monokrom vind og kjølig blå nedbør ───────────── */
+
+type Horisont = 0 | 1 | 3;
+
+/** Viften er sølvhvit på mørkt kart og skifergrå på lyst, aldri rød, gul eller grønn. */
+const vindsektorfarge = (mørktKart: boolean) =>
+  mørktKart ? "--vaer-sektor-mork" : "--vaer-sektor-lys";
+
+/** På lyst kart må den mørke viften være litt kraftigere for å skilles fra gråtonene. */
+export const vindkjernestil = (mørktKart: boolean): Kartstil => ({
+  variabel: vindsektorfarge(mørktKart),
+  vekt: 1.5,
+  fyll: mørktKart ? 0.2 : 0.26,
+  styrke: 0.9,
+});
+
+/** Den ytre usikkerhetsviften blir svakere jo lenger fram prognosen gjelder. */
+export const vindviftestil = (mørktKart: boolean, timer: Horisont): Kartstil => ({
+  variabel: vindsektorfarge(mørktKart),
+  vekt: 1.3,
+  strek: "6 5",
+  fyll: (timer === 3 ? 0.08 : 0.12) + (mørktKart ? 0 : 0.05),
+  styrke: timer === 3 ? 0.7 : 0.85,
+});
+
+/** Samme blåtone med lavere metning jo lenger fram prognosen gjelder. */
+const NEDBØRSFARGE: Record<Horisont, string> = {
+  0: "--vaer-nedbor-0",
+  1: "--vaer-nedbor-1",
+  3: "--vaer-nedbor-3",
+};
+
+/** Fyllet er så svakt at fire soner oppå hverandre holder seg under 18 %. */
+export const isohyetstil = (timer: Horisont): Kartstil => ({
+  variabel: NEDBØRSFARGE[timer],
+  vekt: 1.3,
+  fyll: 0.042,
+  styrke: timer === 3 ? 0.7 : 0.9,
+});

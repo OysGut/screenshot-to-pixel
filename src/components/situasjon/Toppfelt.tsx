@@ -1,4 +1,4 @@
-import { Plus, Radar, ScanLine, Workflow } from "lucide-react";
+import { ArrowUp, Droplet, Plus, Radar, ScanLine, Wind, Workflow } from "lucide-react";
 import { SchemaSpotlight } from "@/components/SchemaSpotlight";
 import { Switch } from "@/components/ui/switch";
 import { useSchemaExplorer } from "@/context/SchemaExplorerContext";
@@ -13,6 +13,12 @@ interface ToppfeltProps {
   onFremhevEgenEtat: (på: boolean) => void;
   øvelse: string | null;
   onRegistrer: () => void;
+  vær: {
+    panelÅpent: boolean;
+    /** Kort oppsummering når minst ett værlag er på. retning er dit vinden blåser, i grader. */
+    sammendrag: { type: "nedbør" | "vind"; tekst: string; retning: number } | null;
+    onVeksle: () => void;
+  };
 }
 
 export function Toppfelt({
@@ -22,6 +28,7 @@ export function Toppfelt({
   onFremhevEgenEtat,
   øvelse,
   onRegistrer,
+  vær,
 }: ToppfeltProps) {
   const etatValgt = perspektiv !== "felles";
   const { modelViewMode, setModelViewMode, xrayMode, setXrayMode } = useSchemaExplorer();
@@ -106,6 +113,37 @@ export function Toppfelt({
           >
             X
           </kbd>
+        </button>
+        <button
+          type="button"
+          onClick={vær.onVeksle}
+          aria-pressed={vær.panelÅpent}
+          title="Vis eller skjul værpanelet"
+          className={`${toppknapp} ${
+            vær.panelÅpent || vær.sammendrag
+              ? "border-foreground/50 bg-foreground/10 text-foreground"
+              : "border-border text-foreground hover:border-foreground/50"
+          }`}
+        >
+          <Wind className="size-4 text-muted-foreground" aria-hidden />
+          Vær
+          {vær.sammendrag && (
+            <span
+              data-testid="vaersammendrag"
+              className="flex items-center gap-1 border-l border-foreground/25 pl-2 font-mono text-[11px] font-semibold"
+            >
+              {vær.sammendrag.type === "nedbør" ? (
+                <Droplet className="size-3.5 text-(--vaer-nedbor-kurve)" aria-hidden />
+              ) : (
+                <ArrowUp
+                  className="size-3.5 transition-transform duration-500"
+                  style={{ transform: `rotate(${vær.sammendrag.retning}deg)` }}
+                  aria-hidden
+                />
+              )}
+              {vær.sammendrag.tekst}
+            </span>
+          )}
         </button>
 
         <div className="ml-auto flex items-center gap-2">

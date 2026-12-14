@@ -10,6 +10,7 @@ import {
   type SetStateAction,
 } from "react";
 import { ClientOnly, createFileRoute } from "@tanstack/react-router";
+import type { Map as Leafletkart } from "leaflet";
 import {
   ChevronUp,
   PanelLeftClose,
@@ -22,6 +23,11 @@ import {
 import { toast } from "sonner";
 
 import { SchemaModelExplorer } from "@/components/SchemaModelExplorer";
+import { WindParticleCanvas } from "@/components/WindParticleCanvas";
+import { Værpanel } from "@/components/vaer/Vaerpanel";
+import { useVær } from "@/hooks/useVaer";
+import { iLe, isohyeter, knappesammendrag, vindsektorer, type Værkartlag } from "@/lib/vaerlag";
+import { akkumulertVed, nedstrøms, timerFor, værVed } from "@/services/weatherService";
 import { Fokusbanner } from "@/components/schema/Fokusbanner";
 import { Nabolagslinse } from "@/components/schema/Nabolagslinse";
 import { Plasseringsbanner } from "@/components/registrering/Plasseringsbanner";
@@ -40,6 +46,7 @@ import { PAKKEFARGE } from "@/data/schemaGraph";
 import {
   ALLE_LAG_PÅ,
   BAKGRUNNSKART,
+  alleKoordinater,
   byggRegister,
   type BakgrunnId,
   type Lagvalg,
@@ -300,6 +307,66 @@ function Løsning({
   );
   const øvelse = aktivHendelse?.øvelse ? (aktivHendelse.betegnelse ?? "Øvelse") : null;
 
+  /* ───────────── Værlag: synkronisert med tidslinjen ───────────── */
+
+  const vær = useVær();
+  const [leafletkart, setLeafletkart] = useState<Leafletkart | null>(null);
+  const værtime = værVed(vær.serie, tidssteg);
+  /* Viften tegnes fra aktiv hendelse; uten valg brukes scenariets første hendelse, skogbrannen. */
+  const viftehendelse = aktivHendelse ?? scenario.hendelser[0];
+  const viftehendelseId = viftehendelse?.identifikasjon.lokalId ?? null;
+  const vifteorigo = viftehendelse?.punkt.coordinates;
+  const sektorer = useMemo(
+    () => (vifteorigo ? vindsektorer(vifteorigo, vær.serie, tidssteg) : []),
+    [vifteorigo, vær.serie, tidssteg],
+  );
+  const sårbareILe = useMemo(
+    () =>
+      scenario.kontekster
+        .filter((k) => k.type === "sårbartObjekt" && k.hendelseId === viftehendelseId)
+        .filter((k) => {
+          const punkt = alleKoordinater(k.posisjon)[0];
+          return punkt !== undefined && sektorer.some((s) => iLe(s, punkt));
+        })
+        .map((k) => {
+          const id = k.identifikasjon.lokalId;
+          /* Kommentaren åpner med stedsnavnet; typen alene sier ikke hvilket objekt det gjelder. */
+          const navn = k.kommentar?.split(/[./]/)[0]?.trim();
+          return { id, tittel: navn || (register.get(id)?.tittel ?? "Sårbart objekt") };
+        }),
+    [scenario.kontekster, viftehendelseId, sektorer, register],
+  );
+  const mmValgt = akkumulertVed(vær.serie, vær.periode, tidssteg);
+  const værkartlag = useMemo<Værkartlag | null>(() => {
+    if (vær.laster || !(vær.lag.vifte || vær.lag.nedbør)) return null;
+    return {
+      sektorer: vær.lag.vifte ? sektorer : [],
+      sektormerknad: sårbareILe[0] ? `I le: ${sårbareILe[0].tittel}` : null,
+      isohyeter: vær.lag.nedbør ? isohyeter(mmValgt, vær.periode, vær.kunOverTerskel) : [],
+      timer: timerFor(tidssteg),
+    };
+  }, [
+    vær.laster,
+    vær.lag,
+    vær.periode,
+    vær.kunOverTerskel,
+    sektorer,
+    sårbareILe,
+    mmValgt,
+    tidssteg,
+  ]);
+  const værsammendrag =
+    vær.noeLagPå && !vær.laster
+      ? {
+          ...knappesammendrag(værtime, { på: vær.lag.nedbør, mm: mmValgt, periode: vær.periode }),
+          retning: nedstrøms(værtime.vindretning),
+        }
+      : null;
+  const visRessurs = (ressursID: string) => {
+    const ressurs = scenario.ressurser.find((r) => "ressursID" in r && r.ressursID === ressursID);
+    if (ressurs) velgOgFokuser(ressurs.identifikasjon.lokalId);
+  };
+
   return (
     <div className="flex h-screen min-w-[1100px] flex-col overflow-hidden bg-background text-foreground">
       <Toppfelt
@@ -309,6 +376,7 @@ function Løsning({
         onFremhevEgenEtat={setFremhevEgenEtat}
         øvelse={øvelse}
         onRegistrer={registrering.åpne}
+        vær={{ panelÅpent: vær.panelÅpent, sammendrag: værsammendrag, onVeksle: vær.vekslePanel }}
       />
       <Registreringsdialog reg={registrering} scenario={scenario} />
       {xrayMode && <div className="gh-xray-kant" aria-hidden />}
@@ -336,7 +404,7 @@ function Løsning({
                 ? ({ "--kartbunn": `${linsehøyde + 22}px` } as CSSProperties)
                 : undefined
             }
-            className="relative isolate min-w-0 flex-1"
+            className="@container relative isolate min-w-0 flex-1"
           >
             <ClientOnly fallback={<Kartlaster />}>
               <Suspense fallback={<Kartlaster />}>
@@ -359,92 +427,129 @@ function Løsning({
                   }
                   spotlight={spotlight}
                   xray={xrayMode}
+                  vær={værkartlag}
                   onVelg={velg}
+                  onKart={setLeafletkart}
                   onZoom={setZoom}
                   onKartklikk={registrering.kartklikk}
                 />
               </Suspense>
             </ClientOnly>
-
-            <div className="pointer-events-none absolute inset-x-3 top-3 z-[1000] flex flex-col items-start gap-2 *:pointer-events-auto">
-              {xrayMode && (
-                <section aria-label="Skjema-røntgen" role="status" className="gh-xray-banner">
-                  <p className="min-w-0">
-                    <ScanLine className="mr-1.5 inline size-3.5 text-(--spot)" aria-hidden />
-                    <span className="font-bold text-(--spot)">Skjema-røntgen AKTIV</span> · Klikk på
-                    kartobjekter eller blå/pakkefargede skjemamerker for å utforske modellen · Trykk{" "}
-                    <kbd className="rounded-sm border border-foreground/30 px-1 font-mono">X</kbd>{" "}
-                    for å avslutte
-                  </p>
-                  <ul aria-label="Pakkefarger" className="flex flex-wrap gap-x-2.5 gap-y-0.5">
-                    {PAKKENØKKEL.map((pakke) => (
-                      <li key={pakke} className="flex items-center gap-1 font-mono text-[10px]">
-                        <span
-                          style={{ background: `var(${PAKKEFARGE[pakke]})` }}
-                          className="size-2 rounded-full"
-                        />
-                        {pakke}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-              <Fokusbanner
-                onTest={(mål) => {
-                  registrering.setFane(mål);
-                  registrering.åpne();
-                }}
+            {vær.lag.vind && !vær.laster && (
+              <WindParticleCanvas
+                map={leafletkart}
+                vindretning={værtime.vindretning}
+                vindhastighet={værtime.vind}
+                mørktKart={bakgrunn === "mork"}
               />
-              {plassering ? (
-                <Plasseringsbanner
-                  plassering={plassering}
-                  onFullfør={registrering.fullførLinje}
-                  onAvbryt={registrering.avbryt}
+            )}
+
+            <div className="pointer-events-none absolute inset-x-3 top-3 bottom-[calc(var(--kartbunn,68px)_+_84px)] z-[1000] flex items-start gap-2 @max-[860px]:flex-col">
+              <div className="flex min-w-0 flex-1 flex-col items-start gap-2 *:pointer-events-auto @max-[860px]:flex-none">
+                {xrayMode && (
+                  <section aria-label="Skjema-røntgen" role="status" className="gh-xray-banner">
+                    <p className="min-w-0">
+                      <ScanLine className="mr-1.5 inline size-3.5 text-(--spot)" aria-hidden />
+                      <span className="font-bold text-(--spot)">Skjema-røntgen AKTIV</span> · Klikk
+                      på kartobjekter eller blå/pakkefargede skjemamerker for å utforske modellen ·
+                      Trykk{" "}
+                      <kbd className="rounded-sm border border-foreground/30 px-1 font-mono">X</kbd>{" "}
+                      for å avslutte
+                    </p>
+                    <ul aria-label="Pakkefarger" className="flex flex-wrap gap-x-2.5 gap-y-0.5">
+                      {PAKKENØKKEL.map((pakke) => (
+                        <li key={pakke} className="flex items-center gap-1 font-mono text-[10px]">
+                          <span
+                            style={{ background: `var(${PAKKEFARGE[pakke]})` }}
+                            className="size-2 rounded-full"
+                          />
+                          {pakke}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+                <Fokusbanner
+                  onTest={(mål) => {
+                    registrering.setFane(mål);
+                    registrering.åpne();
+                  }}
                 />
-              ) : (
-                <div className="flex flex-wrap items-start gap-2">
-                  {modelViewMode === "split" && (
+                {plassering ? (
+                  <Plasseringsbanner
+                    plassering={plassering}
+                    onFullfør={registrering.fullførLinje}
+                    onAvbryt={registrering.avbryt}
+                  />
+                ) : (
+                  <div className="flex flex-wrap items-start gap-2">
+                    {modelViewMode === "split" && (
+                      <button
+                        type="button"
+                        onClick={() => setListerISplit((vis) => !vis)}
+                        aria-pressed={listerISplit}
+                        className={kartknapp}
+                      >
+                        {listerISplit ? (
+                          <PanelLeftClose className="size-4" aria-hidden />
+                        ) : (
+                          <PanelLeftOpen className="size-4" aria-hidden />
+                        )}
+                        {listerISplit ? "Skjul lister" : "Vis lister"}
+                      </button>
+                    )}
+                    <div
+                      role="radiogroup"
+                      aria-label="Bakgrunnskart"
+                      className="flex overflow-hidden rounded-sm border border-border bg-panel shadow-lg"
+                    >
+                      {BAKGRUNNSKART.map((kart) => (
+                        <button
+                          key={kart.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={kart.id === bakgrunn}
+                          onClick={() => setBakgrunn(kart.id)}
+                          className={`border-r border-border px-3 py-1.5 text-xs font-semibold last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+                            kart.id === bakgrunn
+                              ? "bg-primary text-primary-foreground"
+                              : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                          }`}
+                        >
+                          {kart.navn}
+                        </button>
+                      ))}
+                    </div>
+                    <Tegnforklaring scenario={scenario} />
+                    <Skjemamerknader />
+                  </div>
+                )}
+                <Zoomstatus zoom={zoom} auto={autoGeneralisering} onAuto={setAutoGeneralisering} />
+              </div>
+              {(vær.panelÅpent || !panelÅpent) && (
+                <div className="flex max-h-full min-h-0 flex-col items-end gap-2 @max-[860px]:items-start">
+                  {!panelÅpent && (
                     <button
                       type="button"
-                      onClick={() => setListerISplit((vis) => !vis)}
-                      aria-pressed={listerISplit}
-                      className={kartknapp}
+                      onClick={() => setPanelÅpent(true)}
+                      className={`pointer-events-auto shrink-0 ${kartknapp}`}
                     >
-                      {listerISplit ? (
-                        <PanelLeftClose className="size-4" aria-hidden />
-                      ) : (
-                        <PanelLeftOpen className="size-4" aria-hidden />
-                      )}
-                      {listerISplit ? "Skjul lister" : "Vis lister"}
+                      <PanelRightOpen className="size-4" aria-hidden />
+                      Vis inspeksjonspanel
                     </button>
                   )}
-                  <div
-                    role="radiogroup"
-                    aria-label="Bakgrunnskart"
-                    className="flex overflow-hidden rounded-sm border border-border bg-panel shadow-lg"
-                  >
-                    {BAKGRUNNSKART.map((kart) => (
-                      <button
-                        key={kart.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={kart.id === bakgrunn}
-                        onClick={() => setBakgrunn(kart.id)}
-                        className={`border-r border-border px-3 py-1.5 text-xs font-semibold last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
-                          kart.id === bakgrunn
-                            ? "bg-primary text-primary-foreground"
-                            : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                        }`}
-                      >
-                        {kart.navn}
-                      </button>
-                    ))}
-                  </div>
-                  <Tegnforklaring scenario={scenario} />
-                  <Skjemamerknader />
+                  {vær.panelÅpent && (
+                    <Værpanel
+                      vær={vær}
+                      tidssteg={tidssteg}
+                      iLe={sårbareILe}
+                      hendelsesnavn={viftehendelse?.betegnelse ?? null}
+                      onRessurs={visRessurs}
+                      onVelg={velgOgFokuser}
+                    />
+                  )}
                 </div>
               )}
-              <Zoomstatus zoom={zoom} auto={autoGeneralisering} onAuto={setAutoGeneralisering} />
             </div>
 
             {visLinse ? (
@@ -473,17 +578,6 @@ function Løsning({
               >
                 <ChevronUp className="size-3.5 text-(--spot)" aria-hidden />
                 Nabolags-linse
-              </button>
-            )}
-
-            {!panelÅpent && (
-              <button
-                type="button"
-                onClick={() => setPanelÅpent(true)}
-                className="absolute right-3 top-3 z-[1000] flex items-center gap-2 rounded-sm border border-border bg-panel px-3 py-1.5 text-xs font-semibold text-foreground shadow-lg hover:border-primary focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <PanelRightOpen className="size-4" aria-hidden />
-                Vis inspeksjonspanel
               </button>
             )}
           </main>

@@ -43,8 +43,12 @@ import {
   prognosestil,
   skadestedstil,
   tiltaksstil,
+  isohyetstil,
+  vindkjernestil,
+  vindviftestil,
   type Kartstil,
 } from "@/lib/kartstiler";
+import type { Værkartlag } from "@/lib/vaerlag";
 import {
   FARGEKODE_MIN_ZOOM,
   HENDELSE_INNZOOM,
@@ -104,6 +108,8 @@ function lagBakgrunn(id: BakgrunnId): L.TileLayer {
     ...(id === "mork" ? { className: "gh-mork" } : {}),
   });
 }
+
+const VÆRRUTE = "vaer";
 
 const SENTRUM: L.LatLngTuple = [60.189, 10.295];
 
@@ -211,7 +217,11 @@ interface KartProps {
   } | null;
   /** Skjema-røntgen: tekniske etiketter i svevetekstene og en UML-etikett ved valgt objekt. */
   xray: boolean;
+  /** Værlagene: vindsektorer og nedbørskonturer, tegnet under de taktiske objektene. */
+  vær: Værkartlag | null;
   onVelg: (id: string) => void;
+  /** Gir vindanimasjonen tilgang til kartet, slik at partiklene følger panorering og zoom. */
+  onKart: (kart: L.Map | null) => void;
   onZoom: (zoom: number) => void;
   onKartklikk: (posisjon: GeoJSON.Position) => void;
 }
@@ -231,7 +241,9 @@ export default function Kart({
   plassering,
   spotlight,
   xray,
+  vær,
   onVelg,
+  onKart,
   onZoom,
   onKartklikk,
 }: KartProps) {
@@ -248,6 +260,9 @@ export default function Kart({
   meldZoom.current = onZoom;
   const auto = useRef(autoGeneralisering);
   auto.current = autoGeneralisering;
+  const værgruppe = useRef<L.LayerGroup | null>(null);
+  const meldKart = useRef(onKart);
+  meldKart.current = onKart;
 
   useEffect(() => {
     const element = beholder.current;
@@ -263,9 +278,15 @@ export default function Kart({
       .zoom({ position: "bottomright", zoomInTitle: "Zoom inn", zoomOutTitle: "Zoom ut" })
       .addTo(map);
     L.control.scale({ imperial: false, position: "bottomleft" }).addTo(map);
+    /* Været ligger over bakgrunnskartet og under alle taktiske flater, linjer og symboler. */
+    const værrute = map.createPane(VÆRRUTE);
+    værrute.style.zIndex = "350";
+    værrute.style.pointerEvents = "none";
+    værgruppe.current = L.layerGroup().addTo(map);
     tegnelag.current = L.layerGroup().addTo(map);
     utkastlag.current = L.layerGroup().addTo(map);
     kart.current = map;
+    meldKart.current(map);
 
     const oppdaterZoomklasser = () => {
       const zoom = map.getZoom();
@@ -292,8 +313,10 @@ export default function Kart({
 
     return () => {
       størrelse.disconnect();
+      meldKart.current(null);
       map.remove();
       kart.current = null;
+      værgruppe.current = null;
       tegnelag.current = null;
       utkastlag.current = null;
     };
@@ -353,6 +376,48 @@ export default function Kart({
       fliser.remove();
     };
   }, [bakgrunn]);
+
+  const mørktKart = bakgrunn === "mork";
+  useEffect(() => {
+    const gruppe = værgruppe.current;
+    if (!gruppe) return;
+    gruppe.clearLayers();
+    if (!vær) return;
+    const stiler = getComputedStyle(document.documentElement);
+    const flate = (ring: readonly GeoJSON.Position[], stil: Kartstil) =>
+      L.polygon(ring.map(tilLatLng), {
+        pane: VÆRRUTE,
+        interactive: false,
+        color: stiler.getPropertyValue(stil.variabel).trim(),
+        weight: stil.vekt,
+        ...(stil.strek ? { dashArray: stil.strek } : {}),
+        ...(stil.fyll !== undefined ? { fillOpacity: stil.fyll } : {}),
+        ...(stil.styrke !== undefined ? { opacity: stil.styrke } : {}),
+      }).addTo(gruppe);
+    const etikett = (punkt: GeoJSON.Position, klasse: string, linjer: readonly string[]) =>
+      L.marker(tilLatLng(punkt), {
+        pane: VÆRRUTE,
+        interactive: false,
+        keyboard: false,
+        icon: L.divIcon({
+          className: "gh-vaer-anker",
+          iconSize: [0, 0],
+          html: `<span class="gh-vaer-etikett ${klasse}">${linjer.map(esc).join("<br>")}</span>`,
+        }),
+      }).addTo(gruppe);
+
+    for (const sone of vær.isohyeter) flate(sone.ring, isohyetstil(vær.timer));
+    for (const sone of vær.isohyeter)
+      etikett(sone.etikettpunkt, `gh-vaer-nedbor gh-vaer-h${vær.timer}`, [`${sone.mm} mm`]);
+    for (const s of vær.sektorer) {
+      flate(s.ring, s.kjerne ? vindkjernestil(mørktKart) : vindviftestil(mørktKart, s.timer));
+      if (s.etikett)
+        etikett(s.etikettpunkt, "gh-vaer-vind", [
+          s.etikett,
+          ...(vær.sektormerknad ? [vær.sektormerknad] : []),
+        ]);
+    }
+  }, [vær, mørktKart]);
 
   useEffect(() => {
     const map = kart.current;
