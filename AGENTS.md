@@ -28,3 +28,13 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Schema fidelity: class, attribute and code names in `src/types/geografiskeHendelser.ts` and `src/data/codelists.ts` follow the application schema «Geografiske hendelser» exactly (Norwegian, no abbreviations, no English statuses). Why: the prototype demonstrates the schema, and the Røntgenvisning shows stored objects verbatim.
+- Every code list entry carries code, Norwegian label and Norwegian definition; `src/test/schemaValidation.test.ts` pins the number of values per list. Why: no value may be dropped.
+- Schema restrictions and derived attributes (`/prioritet`, `/kompleksitet`, `/posisjon`, `/posisjonskvalitet`) live only in `src/utils/schemaValidation.ts`; scenario data calls those functions instead of hard-coding derived values. Why: one source of truth.
+- The map uses `leaflet` directly through refs/effects, never `react-leaflet`, and is loaded with `React.lazy` inside `<ClientOnly>`; nothing reachable from a route may import `leaflet` statically. Why: Leaflet touches `window` on import and breaks server rendering.
+- Map colours are CSS variables in `src/styles.css`, resolved at draw time with `getComputedStyle`; marker HTML is styled by the `gh-*` classes there. Why: Leaflet sets SVG attributes, which cannot hold `var()`.
+- Base maps come from Kartverket's WMTS cache only. The dark base map is Kartverket gråtone with a CSS filter, not CARTO. Why: CARTO basemaps require an API key.
+- All selectable objects go through the registry in `src/lib/situasjonsbilde.ts` (`byggRegister`); the detail panel renders generically from it. Why: new classes then get details, relations and JSON view without panel changes.

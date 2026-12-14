@@ -70,78 +70,113 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-panel: var(--panel);
+  --color-varsel: var(--varsel);
+  --color-varsel-svart: var(--varsel-svart);
+  --color-etat-politi: var(--etat-politi);
+  --color-etat-brann: var(--etat-brann);
+  --color-etat-helse: var(--etat-helse);
+  --color-etat-hrs: var(--etat-hrs);
+  --color-prio-hoy: var(--prio-hoy);
+  --color-prio-middels: var(--prio-middels);
+  --color-prio-lav: var(--prio-lav);
+  --color-prio-ingen: var(--prio-ingen);
+  --color-json-nokkel: var(--json-nokkel);
+  --color-json-tekst: var(--json-tekst);
+  --color-json-tall: var(--json-tall);
+  --color-json-logisk: var(--json-logisk);
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.129 0.042 264.695);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.968 0.007 247.896);
-  --accent-foreground: oklch(0.208 0.042 265.755);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.984 0.003 247.858);
-  --sidebar-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-primary: oklch(0.208 0.042 265.755);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.968 0.007 247.896);
-  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
-  --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.704 0.04 256.788);
-}
-
-.dark {
   color-scheme: dark;
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.208 0.042 265.755);
-  --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.279 0.041 260.031);
-  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.551 0.027 264.364);
+  --radius: 0.25rem;
+  --background: oklch(0.17 0.015 250);
+  --foreground: oklch(0.96 0.005 250);
+  --panel: oklch(0.2 0.017 250);
+  --card: oklch(0.235 0.018 250);
+  --card-foreground: oklch(0.96 0.005 250);
+  --popover: oklch(0.235 0.018 250);
+  --popover-foreground: oklch(0.96 0.005 250);
+  --primary: oklch(0.84 0.16 84);
+  --primary-foreground: oklch(0.2 0.03 84);
+  --secondary: oklch(0.28 0.018 250);
+  --secondary-foreground: oklch(0.96 0.005 250);
+  --muted: oklch(0.26 0.016 250);
+  --muted-foreground: oklch(0.74 0.02 250);
+  --accent: oklch(0.31 0.02 250);
+  --accent-foreground: oklch(0.98 0.003 250);
+  --destructive: oklch(0.66 0.22 27);
+  --destructive-foreground: oklch(0.98 0.003 250);
+  --border: oklch(0.36 0.018 250);
+  --input: oklch(0.42 0.02 250);
+  --ring: oklch(0.84 0.16 84);
+  --chart-1: oklch(0.68 0.16 255);
+  --chart-2: oklch(0.65 0.22 28);
+  --chart-3: oklch(0.78 0.17 145);
+  --chart-4: oklch(0.76 0.16 60);
+  --chart-5: oklch(0.72 0.13 300);
+  --sidebar: oklch(0.2 0.017 250);
+  --sidebar-foreground: oklch(0.96 0.005 250);
+  --sidebar-primary: oklch(0.84 0.16 84);
+  --sidebar-primary-foreground: oklch(0.2 0.03 84);
+  --sidebar-accent: oklch(0.31 0.02 250);
+  --sidebar-accent-foreground: oklch(0.98 0.003 250);
+  --sidebar-border: oklch(0.36 0.018 250);
+  --sidebar-ring: oklch(0.84 0.16 84);
+
+  /* Øvelsesvarsel */
+  --varsel: oklch(0.88 0.18 95);
+  --varsel-svart: oklch(0.16 0.01 95);
+
+  /* Etatfarger */
+  --etat-politi: oklch(0.7 0.16 255);
+  --etat-brann: oklch(0.66 0.22 28);
+  --etat-helse: oklch(0.8 0.18 145);
+  --etat-hrs: oklch(0.78 0.16 60);
+  --etat-forsvar: oklch(0.64 0.1 130);
+  --etat-sivilforsvar: oklch(0.76 0.12 200);
+  --etat-industrivern: oklch(0.84 0.13 100);
+  --etat-frivillige: oklch(0.72 0.17 350);
+  --etat-offentlige: oklch(0.8 0.03 250);
+  --etat-andre: oklch(0.62 0.02 250);
+
+  /* Prioritet og tilgjengelighet */
+  --prio-hoy: oklch(0.66 0.23 27);
+  --prio-middels: oklch(0.78 0.16 65);
+  --prio-lav: oklch(0.76 0.11 230);
+  --prio-ingen: oklch(0.62 0.02 250);
+  --tilgj-opptatt: oklch(0.66 0.23 27);
+  --tilgj-delvis: oklch(0.84 0.16 84);
+  --tilgj-ledig: oklch(0.8 0.18 145);
+  --tilgj-ikke-satt: oklch(0.62 0.02 250);
+
+  /* Kartsymbolikk */
+  --sone-rod: oklch(0.62 0.25 27);
+  --sone-gul: oklch(0.86 0.18 95);
+  --sone-gronn: oklch(0.72 0.2 145);
+  --kart-hendelsesomrade: oklch(0.55 0.2 295);
+  --kart-innsatsomrade: oklch(0.6 0.2 255);
+  --kart-brann: oklch(0.64 0.24 35);
+  --kart-brent: oklch(0.3 0.02 60);
+  --kart-framskriving: oklch(0.58 0.26 350);
+  --kart-vann: oklch(0.6 0.19 245);
+  --kart-rute: oklch(0.6 0.19 150);
+  --kart-kjorerute: oklch(0.55 0.22 300);
+  --kart-sok: oklch(0.6 0.22 325);
+  --kart-drone: oklch(0.8 0.14 200);
+  --kart-objekt: oklch(0.7 0.2 325);
+  --kart-kontekst: oklch(0.82 0.17 80);
+  --kart-rutenett: oklch(0.3 0.03 250);
+  --bygg-hvit: oklch(0.99 0 0);
+  --bygg-sort: oklch(0.15 0 0);
+
+  /* Røntgenvisning */
+  --json-nokkel: oklch(0.8 0.1 230);
+  --json-tekst: oklch(0.84 0.14 140);
+  --json-tall: oklch(0.84 0.16 84);
+  --json-logisk: oklch(0.76 0.16 330);
 }
 
 @layer base {
@@ -149,8 +184,273 @@
     border-color: var(--color-border);
   }
 
+  html,
+  body {
+    height: 100%;
+  }
+
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    font-family: var(--font-sans);
   }
+}
+
+@utility ovelsesstriper {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--varsel) 0 18px,
+    var(--varsel-svart) 18px 36px
+  );
+}
+
+/* ───────────── Leaflet: ramme ───────────── */
+
+.leaflet-container {
+  background: var(--background);
+  font-family: var(--font-sans);
+}
+
+.leaflet-container .gh-mork {
+  filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.92) saturate(0.6);
+}
+
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  background: var(--panel);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+
+.leaflet-control-attribution {
+  background: oklch(0.2 0.017 250 / 85%) !important;
+  color: var(--muted-foreground);
+}
+
+.leaflet-control-attribution a {
+  color: var(--foreground);
+}
+
+.leaflet-control-scale-line {
+  background: oklch(0.2 0.017 250 / 85%);
+  color: var(--foreground);
+  border-color: var(--foreground);
+  text-shadow: none;
+}
+
+.leaflet-tooltip.gh-tooltip {
+  background: var(--panel);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: 0 4px 14px oklch(0 0 0 / 45%);
+}
+
+.leaflet-tooltip.gh-tooltip::before {
+  display: none;
+}
+
+/* ───────────── Leaflet: kartsymboler ───────────── */
+
+.gh-ikon {
+  overflow: visible;
+}
+
+.gh-m {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(calc(-50% + var(--dx, 0px)), -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.gh-dempet {
+  opacity: 0.32;
+}
+
+.gh-valgt > :first-child {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.gh-hendelse {
+  width: 34px;
+  height: 34px;
+  transform: rotate(45deg);
+  margin: 7px;
+  background: var(--f);
+  border: 3px solid var(--varsel-svart);
+  box-shadow: 0 0 0 2px oklch(1 0 0 / 90%), 0 4px 12px oklch(0 0 0 / 50%);
+  display: grid;
+  place-items: center;
+}
+
+.gh-hendelse span {
+  transform: rotate(-45deg);
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--varsel-svart);
+}
+
+.gh-hendelse.gh-ovelse {
+  box-shadow: 0 0 0 4px var(--varsel), 0 0 0 7px var(--varsel-svart);
+}
+
+.gh-etikett {
+  background: var(--varsel-svart);
+  color: oklch(0.98 0 0);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 2px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gh-etikett.gh-ovelse {
+  background: var(--varsel);
+  color: var(--varsel-svart);
+}
+
+.gh-ressurs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: oklch(0.2 0.017 250);
+  color: oklch(0.98 0 0);
+  border: 2px solid var(--f);
+  border-radius: 3px;
+  padding: 3px 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px oklch(0 0 0 / 45%);
+}
+
+.gh-ressurs b {
+  display: none;
+  font-weight: 600;
+}
+
+.gh-z13 .gh-ressurs b {
+  display: inline;
+}
+
+.gh-ressurs.gh-fri {
+  border-style: dashed;
+}
+
+.gh-prikk {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--p);
+}
+
+.gh-tiltak {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  background: oklch(0.98 0 0);
+  color: var(--varsel-svart);
+  border: 3px solid var(--f);
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: 0 2px 8px oklch(0 0 0 / 45%);
+}
+
+.gh-kontekst {
+  width: 24px;
+  height: 24px;
+  background: var(--kart-kontekst);
+  color: var(--varsel-svart);
+  border: 2px solid var(--varsel-svart);
+  border-radius: 3px;
+  transform: rotate(45deg);
+  display: grid;
+  place-items: center;
+  margin: 4px;
+  box-shadow: 0 2px 8px oklch(0 0 0 / 45%);
+}
+
+.gh-kontekst span {
+  transform: rotate(-45deg);
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.gh-objekt {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: var(--kart-objekt);
+  color: oklch(0.99 0 0);
+  border: 2px solid oklch(0.99 0 0);
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px oklch(0 0 0 / 45%);
+}
+
+.gh-observasjon {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: oklch(0.99 0 0);
+  border: 3px solid var(--kart-objekt);
+}
+
+.gh-merke {
+  background: oklch(0.2 0.017 250 / 92%);
+  color: oklch(0.98 0 0);
+  border: 1px solid oklch(1 0 0 / 35%);
+  border-radius: 2px;
+  padding: 1px 5px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: default;
+}
+
+.gh-merke-z13,
+.gh-merke-z16 {
+  display: none;
+}
+
+.gh-z13 .gh-merke-z13,
+.gh-z16 .gh-merke-z16 {
+  display: block;
+}
+
+.gh-z16 .gh-merke.gh-skjul-z16 {
+  display: none;
+}
+
+.gh-anker-over {
+  transform: translate(-50%, calc(-100% - 10px));
+}
+
+.gh-anker-under {
+  transform: translate(-50%, 10px);
+}
+
+.gh-anker-venstre {
+  transform: translate(calc(-100% - 10px), -50%);
+}
+
+.gh-anker-hoyre {
+  transform: translate(10px, -50%);
 }
