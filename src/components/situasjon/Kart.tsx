@@ -201,6 +201,12 @@ interface KartProps {
   autoGeneralisering: boolean;
   /** Plasseringsmodus: kartklikk gir posisjon til registreringsskjemaet i stedet for å velge objekter. */
   plassering: { linje: boolean; punkter: readonly GeoJSON.Position[] } | null;
+  /** Spotlight fra datamodellen: treffene får en lysende ring, og resten av kartet dempes. */
+  spotlight: {
+    ider: readonly string[];
+    beslektede: readonly string[];
+    aktivId: string | null;
+  } | null;
   onVelg: (id: string) => void;
   onZoom: (zoom: number) => void;
   onKartklikk: (posisjon: GeoJSON.Position) => void;
@@ -219,6 +225,7 @@ export default function Kart({
   zoom,
   autoGeneralisering,
   plassering,
+  spotlight,
   onVelg,
   onZoom,
   onKartklikk,
@@ -274,7 +281,8 @@ export default function Kart({
       meld();
     });
 
-    const størrelse = new ResizeObserver(() => map.invalidateSize());
+    /* Kartbredden endres når datamodellen åpnes ved siden av; uten animasjon blir det ingen grå felt. */
+    const størrelse = new ResizeObserver(() => map.invalidateSize({ animate: false }));
     størrelse.observe(element);
 
     return () => {
@@ -285,6 +293,11 @@ export default function Kart({
       utkastlag.current = null;
     };
   }, []);
+
+  const iSpotlight = spotlight !== null;
+  useEffect(() => {
+    beholder.current?.classList.toggle("gh-spot", iSpotlight);
+  }, [iSpotlight]);
 
   const plasserer = plassering !== null;
   useEffect(() => {
@@ -381,9 +394,13 @@ export default function Kart({
       return { x, y };
     };
 
+    const lyser = new Set(spotlight?.beslektede ?? []);
+    const treffklasse = (id: string) => (lyser.has(id) ? "gh-spot-treff" : "");
+
     /* Valgt objekt og det relasjons- og siktlinjene peker på, vises alltid som seg selv. */
     const alltid = new Set<string>([
       ...(valgtId ? [valgtId] : []),
+      ...(lyser.size <= 12 ? lyser : []),
       ...relasjonslinjer(scenario, valgtId).map((r) => r.målId),
       ...kjedeFor(scenario, valgtId).flatMap((ledd) => [
         ledd.observasjon.identifikasjon.lokalId,
@@ -447,11 +464,13 @@ export default function Kart({
           opacity: 0.9,
           fill: false,
           interactive: false,
+          className: treffklasse(id),
         }).addTo(gruppe);
       }
       const styrke = valg.styrke ?? 1;
       const form = lagForm({
         bubblingMouseEvents: false,
+        className: treffklasse(id),
         ...stil,
         weight: (stil.weight ?? 3) + (valg.fremhevet ? 2.5 : 0),
         opacity: (stil.opacity ?? 1) * styrke,
@@ -469,6 +488,7 @@ export default function Kart({
     ) => {
       const klasser = [
         "gh-m",
+        treffklasse(id),
         id === valgtId ? "gh-valgt" : "",
         valg.dempet ? "gh-dempet" : "",
         valg.egen ? "gh-egen" : "",
@@ -509,7 +529,7 @@ export default function Kart({
         icon: L.divIcon({
           className: "gh-ikon",
           iconSize: [0, 0],
-          html: `<div class="gh-m gh-anker-${anker}"><div class="gh-merke ${zoomklasse}" style="${
+          html: `<div class="gh-m gh-anker-${anker} ${zoomklasse === "gh-rel" ? "gh-spot-treff" : ""}"><div class="gh-merke ${zoomklasse}" style="${
             kantfarge ? `--t:${kantfarge}` : ""
           }">${esc(tekst)}</div></div>`,
         }),
@@ -787,6 +807,7 @@ export default function Kart({
             ...tilLeaflet(OBSERVASJONSLINJESTIL),
             weight: id === valgtId ? 4 : OBSERVASJONSLINJESTIL.vekt,
             interactive: false,
+            className: treffklasse(id),
           }).addTo(gruppe);
         }
         punkt(
@@ -982,11 +1003,13 @@ export default function Kart({
         weight: stil.vekt + ekstra + 3,
         opacity: 0.75,
         interactive: false,
+        className: "gh-spot-treff",
       }).addTo(gruppe);
       L.polyline(punkter, {
         ...tilLeaflet(stil),
         weight: stil.vekt + ekstra,
         interactive: false,
+        className: "gh-spot-treff",
       }).addTo(gruppe);
     };
     const mellom = (a: L.LatLngTuple, b: L.LatLngTuple): L.LatLngTuple => [
@@ -1025,7 +1048,7 @@ export default function Kart({
           icon: L.divIcon({
             className: "gh-ikon",
             iconSize: [0, 0],
-            html: `<div class="gh-m" style="--t:${kjedefarge}"><div class="gh-sikte"></div><div class="gh-under gh-merke gh-rel">${esc(
+            html: `<div class="gh-m gh-spot-treff" style="--t:${kjedefarge}"><div class="gh-sikte"></div><div class="gh-under gh-merke gh-rel">${esc(
               kvalitet,
             )}</div></div>`,
           }),
@@ -1038,6 +1061,7 @@ export default function Kart({
           radius: ledd.radius,
           ...tilLeaflet(USIKKERHETSSTIL),
           interactive: false,
+          className: "gh-spot-treff",
         }).addTo(gruppe);
         merke(
           [til[0] + ledd.radius / 111_320, til[1]],
@@ -1146,7 +1170,7 @@ export default function Kart({
         icon: L.divIcon({
           className: "gh-ikon",
           iconSize: [0, 0],
-          html: `<div class="gh-m gh-navn" style="--dx:${forskyvning.dx}px;--dy:${forskyvning.dy}px"><div class="gh-navn-plass"></div><div class="gh-under gh-stabel">${under}</div></div>`,
+          html: `<div class="gh-m gh-navn ${treffklasse(id)}" style="--dx:${forskyvning.dx}px;--dy:${forskyvning.dy}px"><div class="gh-navn-plass"></div><div class="gh-under gh-stabel">${under}</div></div>`,
         }),
         zIndexOffset: -3000,
         bubblingMouseEvents: false,
@@ -1154,6 +1178,46 @@ export default function Kart({
       }).addTo(gruppe);
       koble(navnemarkør, id, tittel);
       navnemarkør.on("click", flyInn);
+    }
+
+    /* Spotlight fra datamodellen: pulserende kontur rundt flater og linjer, ring rundt punkter. */
+    for (const id of spotlight?.ider ?? []) {
+      const oppføring = register.get(id);
+      if (!oppføring) continue;
+      const aktiv = id === spotlight?.aktivId;
+      const spotfarge = farge(aktiv ? "--spot-aktiv" : "--spot");
+      const erHendelse = oppføring.hendelseId === null && oppføring.lag === null;
+      for (const geometri of oppføring.geometrier) {
+        if (geometri.type === "Point") {
+          L.marker(tilLatLng(geometri.coordinates), {
+            icon: L.divIcon({
+              className: "gh-ikon",
+              iconSize: [0, 0],
+              html: `<div class="gh-m gh-spot-treff"><div class="gh-spot-ring ${
+                aktiv ? "gh-spot-aktiv" : ""
+              }" style="--d:${erHendelse ? 78 : 62}px"></div></div>`,
+            }),
+            interactive: false,
+            keyboard: false,
+            zIndexOffset: 4000,
+          }).addTo(gruppe);
+        } else if (geometri.type === "Polygon" || geometri.type === "LineString") {
+          const punkter =
+            geometri.type === "Polygon"
+              ? (geometri.coordinates[0] ?? []).map(tilLatLng)
+              : geometri.coordinates.map(tilLatLng);
+          const valg: L.PolylineOptions = {
+            color: spotfarge,
+            weight: aktiv ? 4.5 : 3.5,
+            fill: false,
+            interactive: false,
+            className: "gh-spot-treff gh-spot-kontur",
+          };
+          (geometri.type === "Polygon" ? L.polygon(punkter, valg) : L.polyline(punkter, valg)).addTo(
+            gruppe,
+          );
+        }
+      }
     }
   }, [
     scenario,
@@ -1165,6 +1229,7 @@ export default function Kart({
     valgtId,
     zoom,
     autoGeneralisering,
+    spotlight,
   ]);
 
   return (

@@ -1,4 +1,5 @@
 import { ScanEye } from "lucide-react";
+import { SchemaSpotlight } from "@/components/SchemaSpotlight";
 import {
   TILGJENGELIGHET_HENDELSE,
   TILGJENGELIGHET_OPS,
@@ -99,6 +100,7 @@ export function Ressurstillegg({
       <section aria-label="Dobbel tilgjengelighet">
         <Tilleggstittel>Dobbel tilgjengelighet</Tilleggstittel>
         <div className="grid grid-cols-2 gap-2">
+          <SchemaSpotlight anchorId="tilgjengelighet-ops" label="Operasjonssentral-kortet">
           <Tilgjengelighetsboks
             rolle="Operasjonssentralen"
             attributt="tilgjengelighetOps"
@@ -108,6 +110,8 @@ export function Ressurstillegg({
               handlinger.onTilgjengelighet(id, { tilgjengelighetOps })
             }
           />
+          </SchemaSpotlight>
+          <SchemaSpotlight anchorId="tilgjengelighet-hendelse" label="Innsatsleder-kortet">
           <Tilgjengelighetsboks
             rolle="Innsatsleder på stedet"
             attributt="tilgjengelighetHendelse"
@@ -117,6 +121,7 @@ export function Ressurstillegg({
               handlinger.onTilgjengelighet(id, { tilgjengelighetHendelse })
             }
           />
+          </SchemaSpotlight>
         </div>
         {ulik && (
           <p
@@ -236,6 +241,7 @@ export function Ressurstillegg({
                     <Ingen />
                   )}
                 </Relasjon>
+                <SchemaSpotlight anchorId="drone-synsfelt" label="Synsfeltet til dronen">
                 <Relasjon navn="synsfelt">
                   {ressurs.synsfelt ? (
                     <button
@@ -250,6 +256,7 @@ export function Ressurstillegg({
                     <Ingen />
                   )}
                 </Relasjon>
+                </SchemaSpotlight>
               </>
             )}
           </dl>

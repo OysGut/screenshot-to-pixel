@@ -1,4 +1,5 @@
 import { Plus, Radar } from "lucide-react";
+import { SchemaSpotlight } from "@/components/SchemaSpotlight";
 import { Switch } from "@/components/ui/switch";
 import { SCENARIOTID } from "@/data/ringerikeScenario";
 import { AKTØRFARGE, PERSPEKTIVER, formaterTid, type Perspektiv } from "@/lib/situasjonsbilde";
@@ -18,12 +19,14 @@ export function Toppfelt({ perspektiv, onPerspektiv, fremhevEgenEtat, onFremhevE
   return (
     <header className="shrink-0">
       {øvelse && (
-        <div role="alert" className="ovelsesstriper flex items-center justify-center px-4 py-2">
-          <p className="flex flex-wrap items-center justify-center gap-x-3 rounded-sm bg-varsel-svart px-4 py-1 text-center text-sm font-bold tracking-widest text-varsel">
-            <span>ØVELSE · ØVELSE · ØVELSE</span>
-            <span className="font-medium tracking-normal text-foreground">{øvelse}</span>
-          </p>
-        </div>
+        <SchemaSpotlight anchorId="øvelsesbanner" label="Øvelsesbanneret" className="gh-spotlight-inni">
+          <div role="alert" className="ovelsesstriper flex items-center justify-center px-4 py-2">
+            <p className="flex flex-wrap items-center justify-center gap-x-3 rounded-sm bg-varsel-svart px-4 py-1 text-center text-sm font-bold tracking-widest text-varsel">
+              <span>ØVELSE · ØVELSE · ØVELSE</span>
+              <span className="font-medium tracking-normal text-foreground">{øvelse}</span>
+            </p>
+          </div>
+        </SchemaSpotlight>
       )}
       <div className="flex h-14 items-center gap-4 border-b border-border bg-panel px-4">
         <div className="flex min-w-0 items-center gap-3">
@@ -66,6 +69,7 @@ export function Toppfelt({ perspektiv, onPerspektiv, fremhevEgenEtat, onFremhevE
           <span id="perspektiv-etikett" className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Aktørperspektiv
           </span>
+          <SchemaSpotlight anchorId="perspektivvelger" label="Perspektivvelgeren">
           <div role="radiogroup" aria-labelledby="perspektiv-etikett" className="flex overflow-hidden rounded-sm border border-border">
             {PERSPEKTIVER.map((valg) => {
               const aktiv = valg.id === perspektiv;
@@ -90,6 +94,7 @@ export function Toppfelt({ perspektiv, onPerspektiv, fremhevEgenEtat, onFremhevE
               );
             })}
           </div>
+          </SchemaSpotlight>
         </div>
       </div>
     </header>

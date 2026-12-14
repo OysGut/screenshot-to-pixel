@@ -1,3 +1,4 @@
+import { SchemaSpotlight } from "@/components/SchemaSpotlight";
 import {
   OBSERVASJONSKVALITET,
   OBSERVASJONSMÅTE,
@@ -36,6 +37,7 @@ function Kildeboks({
 }) {
   const kilde = observasjonskilde(scenario, observasjon);
   return (
+    <SchemaSpotlight anchorId="xor-kilde" label="Kilden til observasjonen">
     <div className="rounded-sm border border-border bg-background px-2 py-1.5">
       <p className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span className="text-xs font-semibold text-foreground">
@@ -77,6 +79,7 @@ function Kildeboks({
         )
       )}
     </div>
+    </SchemaSpotlight>
   );
 }
 
@@ -192,6 +195,7 @@ export function Objekttillegg({
   const styrendeKilde = styrende ? observasjonskilde(scenario, styrende) : null;
   return (
     <div className="mb-5 space-y-5">
+      <SchemaSpotlight anchorId="utledet-posisjon" label="Utledet posisjon">
       <section
         aria-label="Utledet posisjon og kvalitet"
         data-testid="utledet-posisjon"
@@ -221,6 +225,7 @@ export function Objekttillegg({
             : "Ingen observasjon har angitt objektets posisjon."}
         </p>
       </section>
+      </SchemaSpotlight>
 
       <section aria-label="Observasjonskjede">
         <Tilleggstittel>
@@ -255,7 +260,7 @@ export function Objektgruppetillegg({
     gruppe.objektIds.includes(o.identifikasjon.lokalId),
   );
   return (
-    <div className="mb-5">
+    <SchemaSpotlight anchorId="objektgruppe-kort" label="Objektgruppen" className="mb-5">
       <Merknad>
         Grupperingsmekanisme: «Et objekt kan inngå i flere objektgrupper samtidig», og en
         objektgruppe samler objekter som hører sammen i hendelsen.
@@ -294,7 +299,7 @@ export function Objektgruppetillegg({
           ))}
         </ul>
       </div>
-    </div>
+    </SchemaSpotlight>
   );
 }
 

@@ -1,9 +1,20 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import {
+  Suspense,
+  lazy,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { ClientOnly, createFileRoute } from "@tanstack/react-router";
-import { PanelRightOpen } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, PanelRightOpen, Workflow } from "lucide-react";
 
 import { toast } from "sonner";
 
+import { SchemaModelExplorer } from "@/components/SchemaModelExplorer";
+import { Fokusbanner } from "@/components/schema/Fokusbanner";
 import { Plasseringsbanner } from "@/components/registrering/Plasseringsbanner";
 import { Registreringsdialog } from "@/components/registrering/Registreringsdialog";
 import { useRegistrering } from "@/components/registrering/useRegistrering";
@@ -14,6 +25,7 @@ import { Tidslinje } from "@/components/situasjon/Tidslinje";
 import { Toppfelt } from "@/components/situasjon/Toppfelt";
 import { Venstrepanel } from "@/components/situasjon/Venstrepanel";
 import { Zoomstatus } from "@/components/situasjon/Zoomstatus";
+import { SchemaExplorerProvider, useSchemaExplorer } from "@/context/SchemaExplorerContext";
 import { SCENARIOTID, ringerikeScenario } from "@/data/ringerikeScenario";
 import {
   ALLE_LAG_PÅ,
@@ -23,6 +35,7 @@ import {
   type Lagvalg,
   type Perspektiv,
 } from "@/lib/situasjonsbilde";
+import { kartmål, lagFor, tidsstegFor } from "@/lib/skjemautforsker";
 import {
   AVSPILLINGSINTERVALL_MS,
   framskrivningssynlighet,
@@ -70,6 +83,23 @@ const Kartlaster = () => (
 
 function Situasjonsbilde() {
   const [scenario, setScenario] = useState(ringerikeScenario);
+  return (
+    <SchemaExplorerProvider scenario={scenario}>
+      <Løsning scenario={scenario} setScenario={setScenario} />
+    </SchemaExplorerProvider>
+  );
+}
+
+const kartknapp =
+  "flex items-center gap-2 rounded-sm border border-border bg-panel px-3 py-1.5 text-xs font-semibold text-foreground shadow-lg hover:border-primary focus-visible:outline-2 focus-visible:outline-ring";
+
+function Løsning({
+  scenario,
+  setScenario,
+}: {
+  scenario: Scenario;
+  setScenario: Dispatch<SetStateAction<Scenario>>;
+}) {
   const register = useMemo(() => byggRegister(scenario), [scenario]);
   const antallAvvik = useMemo(() => validerScenario(scenario).length, [scenario]);
 
@@ -179,6 +209,61 @@ function Situasjonsbilde() {
   });
   const { plassering } = registrering;
 
+  /* ───────────── Datamodell: spotlight ut i kart og paneler ───────────── */
+
+  const {
+    modelViewMode,
+    setModelViewMode,
+    schemaFocus,
+    matchingInstanceIds,
+    activeInstanceId,
+    spotlightActive,
+  } = useSchemaExplorer();
+  const [listerISplit, setListerISplit] = useState(false);
+  const visLister = modelViewMode === "closed" || listerISplit;
+
+  const spotlight = useMemo(
+    () =>
+      spotlightActive
+        ? {
+            ider: matchingInstanceIds,
+            beslektede: kartmål(scenario, matchingInstanceIds),
+            aktivId: activeInstanceId,
+          }
+        : null,
+    [spotlightActive, matchingInstanceIds, activeInstanceId, scenario],
+  );
+
+  const forrigeModus = useRef(modelViewMode);
+  useEffect(() => {
+    const byttet = forrigeModus.current !== modelViewMode;
+    forrigeModus.current = modelViewMode;
+    if (!schemaFocus || modelViewMode !== "split") return;
+    const tenn = () => {
+      const lagPå = lagFor(register, matchingInstanceIds);
+      const steg = activeInstanceId ? tidsstegFor(register, activeInstanceId) : null;
+      if (lagPå.length > 0 || steg)
+        setLag((forrige) => ({
+          ...forrige,
+          ...Object.fromEntries(lagPå.map((id) => [id, true])),
+          ...(steg ? { framskrivning: true } : {}),
+        }));
+      setPanelÅpent(true);
+      if (!activeInstanceId) return;
+      if (steg) velgTidssteg(steg);
+      velg(activeInstanceId);
+      setFokus((forrige) => ({ id: activeInstanceId, n: (forrige?.n ?? 0) + 1 }));
+    };
+    if (!byttet) {
+      tenn();
+      return;
+    }
+    /* Kartet må ha fått sin nye bredde før det flyr til treffet. */
+    const tidtaker = window.setTimeout(tenn, 380);
+    return () => window.clearTimeout(tidtaker);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [schemaFocus, modelViewMode]);
+
   const aktivHendelse = scenario.hendelser.find(
     (h) => h.identifikasjon.lokalId === aktivHendelseId,
   );
@@ -196,128 +281,179 @@ function Situasjonsbilde() {
       />
       <Registreringsdialog reg={registrering} scenario={scenario} />
       <div className="flex min-h-0 flex-1">
-        <Venstrepanel
-          scenario={scenario}
-          perspektiv={perspektiv}
-          aktivHendelseId={aktivHendelseId}
-          valgtId={valgtId}
-          lag={lag}
-          antallAvvik={antallAvvik}
-          zoom={zoom}
-          autoGeneralisering={autoGeneralisering}
-          onFokus={velgOgFokuser}
-          onLag={(id, på) => setLag((forrige) => ({ ...forrige, [id]: på }))}
-          onTilordne={tilordneRessurs}
-        />
-
-        <main className="relative isolate min-w-0 flex-1">
-          <ClientOnly fallback={<Kartlaster />}>
-            <Suspense fallback={<Kartlaster />}>
-              <Kart
-                scenario={scenario}
-                register={register}
-                lag={lag}
-                perspektiv={perspektiv}
-                bakgrunn={bakgrunn}
-                tidssteg={tidssteg}
-                fremhevEgenEtat={fremhevEgenEtat}
-                valgtId={valgtId}
-                fokus={fokus}
-                zoom={zoom}
-                autoGeneralisering={autoGeneralisering}
-                plassering={
-                  plassering
-                    ? { linje: plassering.geometritype === "linje", punkter: plassering.punkter }
-                    : null
-                }
-                onVelg={velg}
-                onZoom={setZoom}
-                onKartklikk={registrering.kartklikk}
-              />
-            </Suspense>
-          </ClientOnly>
-
-          <div className="absolute left-3 top-3 z-[1000] flex flex-col items-start gap-2">
-            {plassering ? (
-              <Plasseringsbanner
-                plassering={plassering}
-                onFullfør={registrering.fullførLinje}
-                onAvbryt={registrering.avbryt}
-              />
-            ) : (
-              <div className="flex items-start gap-2">
-                <div
-                  role="radiogroup"
-                  aria-label="Bakgrunnskart"
-                  className="flex overflow-hidden rounded-sm border border-border bg-panel shadow-lg"
-                >
-                  {BAKGRUNNSKART.map((kart) => (
-                    <button
-                      key={kart.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={kart.id === bakgrunn}
-                      onClick={() => setBakgrunn(kart.id)}
-                      className={`border-r border-border px-3 py-1.5 text-xs font-semibold last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
-                        kart.id === bakgrunn
-                          ? "bg-primary text-primary-foreground"
-                          : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                      }`}
-                    >
-                      {kart.navn}
-                    </button>
-                  ))}
-                </div>
-                <Tegnforklaring scenario={scenario} />
-                <Skjemamerknader />
-              </div>
-            )}
-            <Zoomstatus zoom={zoom} auto={autoGeneralisering} onAuto={setAutoGeneralisering} />
-          </div>
-
-          <Tidslinje
-            tidssteg={tidssteg}
-            spiller={spiller}
-            framskrivningPå={lag.framskrivning}
-            onTidssteg={velgTidssteg}
-            onSpill={spill}
-          />
-
-          {!panelÅpent && (
-            <button
-              type="button"
-              onClick={() => setPanelÅpent(true)}
-              className="absolute right-3 top-3 z-[1000] flex items-center gap-2 rounded-sm border border-border bg-panel px-3 py-1.5 text-xs font-semibold text-foreground shadow-lg hover:border-primary focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <PanelRightOpen className="size-4" aria-hidden />
-              Vis inspeksjonspanel
-            </button>
+        <div className="flex min-w-0 flex-1 overflow-hidden" inert={modelViewMode === "fullscreen"}>
+          {visLister && (
+            <Venstrepanel
+              scenario={scenario}
+              perspektiv={perspektiv}
+              aktivHendelseId={aktivHendelseId}
+              valgtId={valgtId}
+              lag={lag}
+              antallAvvik={antallAvvik}
+              zoom={zoom}
+              autoGeneralisering={autoGeneralisering}
+              onFokus={velgOgFokuser}
+              onLag={(id, på) => setLag((forrige) => ({ ...forrige, [id]: på }))}
+              onTilordne={tilordneRessurs}
+            />
           )}
-        </main>
 
-        {panelÅpent && (
-          <Inspeksjonspanel
-            oppføring={valgtId ? (register.get(valgtId) ?? null) : null}
-            register={register}
-            scenario={scenario}
-            perspektiv={perspektiv}
-            aktivHendelseId={aktivHendelseId}
-            onVelg={velgOgFokuser}
-            onAktørPerspektiv={endreAktørPerspektiv}
-            ressurshandlinger={{
-              onTilgjengelighet: (id, endring) =>
-                endreRessurs(id, (r) => medTilgjengelighet(r, endring)),
-              onTilordne: tilordneRessurs,
-              onFrigi: (id) => endreRessurs(id, frigittRessurs),
-              onSynsfelt: (id) => {
-                setLag((forrige) => ({ ...forrige, synsfelt: true }));
-                velgOgFokuser(id);
-              },
-            }}
-            onLukk={() => setPanelÅpent(false)}
-          />
-        )}
+          <main className="relative isolate min-w-0 flex-1">
+            <ClientOnly fallback={<Kartlaster />}>
+              <Suspense fallback={<Kartlaster />}>
+                <Kart
+                  scenario={scenario}
+                  register={register}
+                  lag={lag}
+                  perspektiv={perspektiv}
+                  bakgrunn={bakgrunn}
+                  tidssteg={tidssteg}
+                  fremhevEgenEtat={fremhevEgenEtat}
+                  valgtId={valgtId}
+                  fokus={fokus}
+                  zoom={zoom}
+                  autoGeneralisering={autoGeneralisering}
+                  plassering={
+                    plassering
+                      ? { linje: plassering.geometritype === "linje", punkter: plassering.punkter }
+                      : null
+                  }
+                  spotlight={spotlight}
+                  onVelg={velg}
+                  onZoom={setZoom}
+                  onKartklikk={registrering.kartklikk}
+                />
+              </Suspense>
+            </ClientOnly>
+
+            <div className="pointer-events-none absolute inset-x-3 top-3 z-[1000] flex flex-col items-start gap-2 *:pointer-events-auto">
+              <Fokusbanner
+                onTest={(mål) => {
+                  registrering.setFane(mål);
+                  registrering.åpne();
+                }}
+              />
+              {plassering ? (
+                <Plasseringsbanner
+                  plassering={plassering}
+                  onFullfør={registrering.fullførLinje}
+                  onAvbryt={registrering.avbryt}
+                />
+              ) : (
+                <div className="flex flex-wrap items-start gap-2">
+                  {modelViewMode === "split" && (
+                    <button
+                      type="button"
+                      onClick={() => setListerISplit((vis) => !vis)}
+                      aria-pressed={listerISplit}
+                      className={kartknapp}
+                    >
+                      {listerISplit ? (
+                        <PanelLeftClose className="size-4" aria-hidden />
+                      ) : (
+                        <PanelLeftOpen className="size-4" aria-hidden />
+                      )}
+                      {listerISplit ? "Skjul lister" : "Vis lister"}
+                    </button>
+                  )}
+                  <div
+                    role="radiogroup"
+                    aria-label="Bakgrunnskart"
+                    className="flex overflow-hidden rounded-sm border border-border bg-panel shadow-lg"
+                  >
+                    {BAKGRUNNSKART.map((kart) => (
+                      <button
+                        key={kart.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={kart.id === bakgrunn}
+                        onClick={() => setBakgrunn(kart.id)}
+                        className={`border-r border-border px-3 py-1.5 text-xs font-semibold last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+                          kart.id === bakgrunn
+                            ? "bg-primary text-primary-foreground"
+                            : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                        }`}
+                      >
+                        {kart.navn}
+                      </button>
+                    ))}
+                  </div>
+                  <Tegnforklaring scenario={scenario} />
+                  <Skjemamerknader />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setModelViewMode(modelViewMode === "closed" ? "split" : "closed")
+                    }
+                    aria-pressed={modelViewMode !== "closed"}
+                    className={kartknapp}
+                  >
+                    <Workflow className="size-4 text-(--spot)" aria-hidden />
+                    Datamodell
+                  </button>
+                </div>
+              )}
+              <Zoomstatus zoom={zoom} auto={autoGeneralisering} onAuto={setAutoGeneralisering} />
+            </div>
+
+            <Tidslinje
+              tidssteg={tidssteg}
+              spiller={spiller}
+              framskrivningPå={lag.framskrivning}
+              onTidssteg={velgTidssteg}
+              onSpill={spill}
+            />
+
+            {!panelÅpent && (
+              <button
+                type="button"
+                onClick={() => setPanelÅpent(true)}
+                className="absolute right-3 top-3 z-[1000] flex items-center gap-2 rounded-sm border border-border bg-panel px-3 py-1.5 text-xs font-semibold text-foreground shadow-lg hover:border-primary focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <PanelRightOpen className="size-4" aria-hidden />
+                Vis inspeksjonspanel
+              </button>
+            )}
+          </main>
+
+          {panelÅpent && (
+            <Inspeksjonspanel
+              oppføring={valgtId ? (register.get(valgtId) ?? null) : null}
+              register={register}
+              scenario={scenario}
+              perspektiv={perspektiv}
+              aktivHendelseId={aktivHendelseId}
+              onVelg={velgOgFokuser}
+              onAktørPerspektiv={endreAktørPerspektiv}
+              ressurshandlinger={{
+                onTilgjengelighet: (id, endring) =>
+                  endreRessurs(id, (r) => medTilgjengelighet(r, endring)),
+                onTilordne: tilordneRessurs,
+                onFrigi: (id) => endreRessurs(id, frigittRessurs),
+                onSynsfelt: (id) => {
+                  setLag((forrige) => ({ ...forrige, synsfelt: true }));
+                  velgOgFokuser(id);
+                },
+              }}
+              onLukk={() => setPanelÅpent(false)}
+            />
+          )}
+        </div>
+
+        <SchemaModelExplorer scenario={scenario} register={register} />
       </div>
+
+      {modelViewMode === "closed" && (
+        <button
+          type="button"
+          onClick={() => setModelViewMode("split")}
+          title="Åpne datamodellen ved siden av kartet"
+          className="gh-datamodellflik fixed right-0 top-1/2 z-40 flex -translate-y-1/2 items-center gap-2 px-1.5 py-3 text-xs font-semibold tracking-wide text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <Workflow className="size-4 rotate-90 text-(--spot)" aria-hidden />
+          Datamodell
+        </button>
+      )}
     </div>
   );
 }

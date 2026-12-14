@@ -1,7 +1,9 @@
 import type * as GeoJSON from "geojson";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Check, Copy, MousePointerClick, PanelRightClose } from "lucide-react";
+import { SchemaSpotlight } from "@/components/SchemaSpotlight";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useSchemaExplorer } from "@/context/SchemaExplorerContext";
 import {
   FARGEKODE_BYGG,
   HOVEDAKTØR,
@@ -61,6 +63,8 @@ const UTLEDET: Record<string, readonly string[]> = {
   Hendelse: ["prioritet", "kompleksitet"],
 };
 
+const RØNTGENANKER = "rontgen-identifikasjon";
+
 const RESSURSKLASSER = ["Transportmiddel", "Personell", "Drone", "Depot", "AnnenRessurs"];
 const HENDELSESKLASSER = [
   "Naturhendelse",
@@ -109,11 +113,19 @@ interface PanelProps extends Detaljprops {
 
 export function Inspeksjonspanel({ oppføring, onLukk, ...detaljprops }: PanelProps) {
   const symbol = oppføring ? nøkkelForObjekt(oppføring.klasse, oppføring.data) : null;
+  const { schemaFocus, spotlightActive } = useSchemaExplorer();
+  const [fane, setFane] = useState("detaljer");
+  /* Et fokus fra datamodellen åpner fanen der elementet vises. */
+  useEffect(() => {
+    if (!schemaFocus || !spotlightActive) return;
+    setFane(schemaFocus.uiAnchor?.includes(RØNTGENANKER) ? "json" : "detaljer");
+  }, [schemaFocus, spotlightActive]);
   return (
     <aside
       className="flex w-[380px] shrink-0 flex-col border-l border-border bg-panel"
       aria-label="Inspeksjon av valgt objekt"
     >
+      <SchemaSpotlight anchorId="inspeksjon-hode" label="Valgt objekt" className="gh-spotlight-inni">
       <div className="flex items-start gap-3 border-b border-border px-4 py-3">
         {symbol && <SchemaSymbol {...symbol} size={44} className="mt-1" />}
         <div className="min-w-0 flex-1">
@@ -142,9 +154,10 @@ export function Inspeksjonspanel({ oppføring, onLukk, ...detaljprops }: PanelPr
           <PanelRightClose className="size-4" aria-hidden />
         </button>
       </div>
+      </SchemaSpotlight>
 
       {oppføring ? (
-        <Tabs defaultValue="detaljer" className="flex min-h-0 flex-1 flex-col gap-0">
+        <Tabs value={fane} onValueChange={setFane} className="flex min-h-0 flex-1 flex-col gap-0">
           <TabsList className="mx-4 mt-3 grid h-9 grid-cols-2 rounded-sm bg-secondary">
             <TabsTrigger value="detaljer" className="rounded-sm text-xs">
               Detaljer
@@ -411,9 +424,11 @@ function Detaljer({
 
       <Seksjon tittel="Egenskaper">
         {egne.map(([nøkkel, innhold]) => (
-          <Rad key={nøkkel} navn={nøkkel} utledet={utledede.includes(nøkkel)}>
-            {verdi(nøkkel, innhold)}
-          </Rad>
+          <SchemaSpotlight key={nøkkel} anchorId={`felt-${nøkkel}`} label={`Egenskapen ${nøkkel}`}>
+            <Rad navn={nøkkel} utledet={utledede.includes(nøkkel)}>
+              {verdi(nøkkel, innhold)}
+            </Rad>
+          </SchemaSpotlight>
         ))}
       </Seksjon>
 
@@ -458,6 +473,7 @@ function Detaljer({
       )}
 
       {identifikasjon ? (
+        <SchemaSpotlight anchorId="fellesegenskaper" label="Fellesegenskaper" className="mt-5">
         <Seksjon tittel="Fellesegenskaper">
           <Rad navn="lokalId">
             <code className="break-all font-mono text-xs">{String(identifikasjon["lokalId"])}</code>
@@ -482,6 +498,7 @@ function Detaljer({
             );
           })}
         </Seksjon>
+        </SchemaSpotlight>
       ) : (
         <p className="mt-5 rounded-sm border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
           {klasse} arver ikke Fellesegenskaper i applikasjonsskjemaet.
@@ -514,6 +531,7 @@ function AktørPerspektivMatrise({
 
   return (
     <section className="mb-5" aria-label="AktørPerspektiv">
+      <SchemaSpotlight anchorId="utledet-status" label="Utledet status">
       <div
         data-testid="utledet-status"
         style={fargevariabel(PRIORITETSFARGE[hendelse.prioritet])}
@@ -547,8 +565,10 @@ function AktørPerspektivMatrise({
           </div>
         </dl>
       </div>
+      </SchemaSpotlight>
 
-      <table className="mt-2 w-full border-collapse text-left">
+      <SchemaSpotlight anchorId="aktørperspektiv-matrise" label="AktørPerspektiv-matrisen" className="mt-2">
+      <table className="w-full border-collapse text-left">
         <caption className="pb-1 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           <span className="font-mono normal-case tracking-normal">aktørPerspektiv</span> · endre for
           å se utledningen
@@ -630,6 +650,7 @@ function AktørPerspektivMatrise({
           })}
         </tbody>
       </table>
+      </SchemaSpotlight>
     </section>
   );
 }
@@ -638,6 +659,7 @@ function Referansesystemtillegg({ system }: { system: LokaltReferansesystem }) {
   const side = (kode: FargekodeBygg) => `var(${BYGGFARGE[kode].farge})`;
   return (
     <>
+      <SchemaSpotlight anchorId="referansesystem" label="Lokalt referansesystem">
       <Merknad>
         Restriksjon i skjemaet: Akkurat én av{" "}
         <code className="font-mono text-foreground">rutenett</code> eller{" "}
@@ -645,9 +667,11 @@ function Referansesystemtillegg({ system }: { system: LokaltReferansesystem }) {
         instansen er <code className="font-mono text-json-tekst">{system.typeReferansesystem}</code>
         .
       </Merknad>
+      </SchemaSpotlight>
       {system.typeReferansesystem === "fargekodeBygg" && (
         <>
-          <div className="mb-4 flex items-center gap-4 rounded-sm border border-border bg-card px-3 py-3">
+          <SchemaSpotlight anchorId="fargekode-tegnforklaring" label="Tegnforklaring for fargekode bygg" className="mb-4">
+          <div className="flex items-center gap-4 rounded-sm border border-border bg-card px-3 py-3">
             <div
               aria-hidden
               style={{
@@ -678,6 +702,7 @@ function Referansesystemtillegg({ system }: { system: LokaltReferansesystem }) {
               ))}
             </ul>
           </div>
+          </SchemaSpotlight>
           <Merknad fagmerknad>
             Skjema-merknad (utkast): I UML-modellen har både datatypen og kodelisten fått navnet{" "}
             <code className="font-mono">FargekodeBygg</code>. I prototypen er datatypen skilt ut som{" "}
@@ -733,9 +758,22 @@ function fargeleggJson(tekst: string): ReactNode[] {
   return deler;
 }
 
+/** Deler JSON-teksten rundt identifikasjon-blokken, slik at den kan utheves. */
+function rundtIdentifikasjon(json: string): [string, string, string] | null {
+  const treff = /^ {2}"identifikasjon": \{[\s\S]*?^ {2}\},?$/m.exec(json);
+  if (!treff) return null;
+  const slutt = treff.index + treff[0].length;
+  return [json.slice(0, treff.index), treff[0], json.slice(slutt).replace(/^\n/, "")];
+}
+
 function Røntgenvisning({ oppføring }: { oppføring: Oppføring }) {
   const [kopiert, setKopiert] = useState(false);
+  const { schemaFocus, spotlightActive } = useSchemaExplorer();
   const json = JSON.stringify(oppføring.data, null, 2);
+  const deler =
+    spotlightActive && schemaFocus?.uiAnchor?.includes(RØNTGENANKER)
+      ? rundtIdentifikasjon(json)
+      : null;
 
   const kopier = async () => {
     try {
@@ -767,12 +805,26 @@ function Røntgenvisning({ oppføring }: { oppføring: Oppføring }) {
           {kopiert ? "Kopiert" : "Kopier JSON"}
         </button>
       </div>
-      <pre
-        data-testid="rontgen-json"
-        className="min-h-0 flex-1 overflow-auto rounded-sm border border-border bg-background p-3 font-mono text-[11.5px] leading-relaxed text-foreground"
+      <SchemaSpotlight
+        anchorId={RØNTGENANKER}
+        label="Identifikasjon i Røntgenvisning"
+        className="flex min-h-0 flex-1 flex-col"
       >
-        {fargeleggJson(json)}
-      </pre>
+        <pre
+          data-testid="rontgen-json"
+          className="min-h-0 flex-1 overflow-auto rounded-sm border border-border bg-background p-3 font-mono text-[11.5px] leading-relaxed text-foreground"
+        >
+          {deler ? (
+            <>
+              <span>{fargeleggJson(deler[0])}</span>
+              <span className="gh-json-fokus">{fargeleggJson(deler[1])}</span>
+              <span>{fargeleggJson(deler[2])}</span>
+            </>
+          ) : (
+            fargeleggJson(json)
+          )}
+        </pre>
+      </SchemaSpotlight>
     </>
   );
 }

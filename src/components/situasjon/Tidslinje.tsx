@@ -1,4 +1,5 @@
 import { Info, Pause, Play } from "lucide-react";
+import { SchemaSpotlight } from "@/components/SchemaSpotlight";
 import { RESTRIKSJON_FRAMSKREVET_SKADESTED, TIDSSTEG, type Tidssteg } from "@/lib/tidslinje";
 
 interface TidslinjeProps {
@@ -13,7 +14,7 @@ export function Tidslinje({ tidssteg, spiller, framskrivningPå, onTidssteg, onS
   return (
     <section
       aria-label="Tidslinje for framskrivning"
-      className="absolute inset-x-3 bottom-3 z-[1000] mx-auto flex max-w-3xl items-stretch gap-2 rounded-sm border border-border bg-panel/90 p-1.5 shadow-lg backdrop-blur-sm"
+      className="absolute inset-x-3 bottom-3 z-[1000] @container mx-auto flex max-w-3xl items-stretch gap-2 rounded-sm border border-border bg-panel/90 p-1.5 shadow-lg backdrop-blur-sm"
     >
       <button
         type="button"
@@ -27,6 +28,7 @@ export function Tidslinje({ tidssteg, spiller, framskrivningPå, onTidssteg, onS
         {spiller ? "Pause" : "Spill av"}
       </button>
 
+      <SchemaSpotlight anchorId="tidslinje" label="Tidslinjen" className="flex min-w-0 flex-1">
       <div role="radiogroup" aria-label="Tidssteg" className="grid min-w-0 flex-1 grid-cols-4 gap-1">
         {TIDSSTEG.map((steg) => {
           const aktiv = steg.id === tidssteg;
@@ -44,11 +46,14 @@ export function Tidslinje({ tidssteg, spiller, framskrivningPå, onTidssteg, onS
               }`}
             >
               <span className="font-mono text-[10px] font-semibold opacity-80">{steg.kort}</span>
-              <span className="text-center text-[11.5px] font-semibold">{steg.navn}</span>
+              <span className="text-center text-[11.5px] font-semibold @max-[560px]:sr-only">
+                {steg.navn}
+              </span>
             </button>
           );
         })}
       </div>
+      </SchemaSpotlight>
 
       <div className="group relative flex shrink-0">
         <button
@@ -57,7 +62,7 @@ export function Tidslinje({ tidssteg, spiller, framskrivningPå, onTidssteg, onS
           className="flex items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
         >
           <Info className="size-3.5" aria-hidden />
-          Restriksjon
+          <span className="@max-[560px]:sr-only">Restriksjon</span>
         </button>
         <p
           id="restriksjon-framskrevet"

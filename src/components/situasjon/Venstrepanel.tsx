@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { SchemaSpotlight } from "@/components/SchemaSpotlight";
 import { CheckCircle2, ChevronRight, Grid3x3, Layers, TriangleAlert } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { lagmerknad } from "@/lib/generalisering";
@@ -246,7 +247,8 @@ export function Venstrepanel({
           tittel="Lokale referansesystemer"
           antall={String(scenario.lokaleReferansesystemer.length)}
         >
-          <ul className="mx-3 divide-y divide-border rounded-sm border border-border">
+          <SchemaSpotlight anchorId="referansesystem-liste" label="Lokale referansesystemer" className="mx-3">
+          <ul className="divide-y divide-border rounded-sm border border-border">
             {scenario.lokaleReferansesystemer.map((system) => {
               const id = system.identifikasjon.lokalId;
               const hendelse = scenario.hendelser.find(
@@ -286,6 +288,7 @@ export function Venstrepanel({
               );
             })}
           </ul>
+          </SchemaSpotlight>
         </Sammenleggbar>
 
         <div className="px-3 pb-3 pt-3">
