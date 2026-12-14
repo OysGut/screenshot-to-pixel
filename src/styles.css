@@ -662,3 +662,17 @@
   margin-left: 4px;
   border-radius: 9999px;
 }
+
+/* ───────────── Leaflet: plasseringsmodus ───────────── */
+
+.gh-plassering,
+.gh-plassering .leaflet-grab {
+  cursor: crosshair;
+}
+
+/* Objektene slipper klikket gjennom til kartet, slik at en posisjon kan settes hvor som helst. */
+.gh-plassering .leaflet-interactive,
+.gh-plassering .gh-m,
+.gh-plassering .gh-navn > .gh-under {
+  pointer-events: none !important;
+}

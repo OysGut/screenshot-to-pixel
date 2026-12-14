@@ -2,7 +2,13 @@ import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { ClientOnly, createFileRoute } from "@tanstack/react-router";
 import { PanelRightOpen } from "lucide-react";
 
+import { toast } from "sonner";
+
+import { Plasseringsbanner } from "@/components/registrering/Plasseringsbanner";
+import { Registreringsdialog } from "@/components/registrering/Registreringsdialog";
+import { useRegistrering } from "@/components/registrering/useRegistrering";
 import { Inspeksjonspanel } from "@/components/situasjon/Inspeksjonspanel";
+import { Skjemamerknader } from "@/components/situasjon/Skjemamerknader";
 import { Tegnforklaring } from "@/components/situasjon/Tegnforklaring";
 import { Tidslinje } from "@/components/situasjon/Tidslinje";
 import { Toppfelt } from "@/components/situasjon/Toppfelt";
@@ -24,7 +30,7 @@ import {
   timerFram,
   type Tidssteg,
 } from "@/lib/tidslinje";
-import type { Hovedaktør, Ressurs } from "@/types/geografiskeHendelser";
+import type { Hovedaktør, Ressurs, Scenario } from "@/types/geografiskeHendelser";
 import {
   frigittRessurs,
   medAktørPerspektiv,
@@ -152,6 +158,27 @@ function Situasjonsbilde() {
     setFokus((forrige) => ({ id, n: (forrige?.n ?? 0) + 1 }));
   };
 
+  /* Et nyregistrert objekt velges først når scenarioet, og dermed registeret, inneholder det. */
+  const [nyttValg, setNyttValg] = useState<string | null>(null);
+  useEffect(() => {
+    if (!nyttValg || !register.has(nyttValg)) return;
+    velgOgFokuser(nyttValg);
+    setNyttValg(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nyttValg, register]);
+
+  const registrering = useRegistrering({
+    scenario,
+    aktivHendelseId,
+    aktør: perspektiv === "felles" ? null : perspektiv,
+    onLagret: (oppdater: (s: Scenario) => Scenario, velgId, kvittering) => {
+      setScenario(oppdater);
+      setNyttValg(velgId);
+      toast.success(kvittering);
+    },
+  });
+  const { plassering } = registrering;
+
   const aktivHendelse = scenario.hendelser.find(
     (h) => h.identifikasjon.lokalId === aktivHendelseId,
   );
@@ -165,7 +192,9 @@ function Situasjonsbilde() {
         fremhevEgenEtat={fremhevEgenEtat}
         onFremhevEgenEtat={setFremhevEgenEtat}
         øvelse={øvelse}
+        onRegistrer={registrering.åpne}
       />
+      <Registreringsdialog reg={registrering} scenario={scenario} />
       <div className="flex min-h-0 flex-1">
         <Venstrepanel
           scenario={scenario}
@@ -196,38 +225,53 @@ function Situasjonsbilde() {
                 fokus={fokus}
                 zoom={zoom}
                 autoGeneralisering={autoGeneralisering}
+                plassering={
+                  plassering
+                    ? { linje: plassering.geometritype === "linje", punkter: plassering.punkter }
+                    : null
+                }
                 onVelg={velg}
                 onZoom={setZoom}
+                onKartklikk={registrering.kartklikk}
               />
             </Suspense>
           </ClientOnly>
 
           <div className="absolute left-3 top-3 z-[1000] flex flex-col items-start gap-2">
-            <div className="flex items-start gap-2">
-              <div
-                role="radiogroup"
-                aria-label="Bakgrunnskart"
-                className="flex overflow-hidden rounded-sm border border-border bg-panel shadow-lg"
-              >
-                {BAKGRUNNSKART.map((kart) => (
-                  <button
-                    key={kart.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={kart.id === bakgrunn}
-                    onClick={() => setBakgrunn(kart.id)}
-                    className={`border-r border-border px-3 py-1.5 text-xs font-semibold last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
-                      kart.id === bakgrunn
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                    }`}
-                  >
-                    {kart.navn}
-                  </button>
-                ))}
+            {plassering ? (
+              <Plasseringsbanner
+                plassering={plassering}
+                onFullfør={registrering.fullførLinje}
+                onAvbryt={registrering.avbryt}
+              />
+            ) : (
+              <div className="flex items-start gap-2">
+                <div
+                  role="radiogroup"
+                  aria-label="Bakgrunnskart"
+                  className="flex overflow-hidden rounded-sm border border-border bg-panel shadow-lg"
+                >
+                  {BAKGRUNNSKART.map((kart) => (
+                    <button
+                      key={kart.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={kart.id === bakgrunn}
+                      onClick={() => setBakgrunn(kart.id)}
+                      className={`border-r border-border px-3 py-1.5 text-xs font-semibold last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+                        kart.id === bakgrunn
+                          ? "bg-primary text-primary-foreground"
+                          : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      }`}
+                    >
+                      {kart.navn}
+                    </button>
+                  ))}
+                </div>
+                <Tegnforklaring scenario={scenario} />
+                <Skjemamerknader />
               </div>
-              <Tegnforklaring scenario={scenario} />
-            </div>
+            )}
             <Zoomstatus zoom={zoom} auto={autoGeneralisering} onAuto={setAutoGeneralisering} />
           </div>
 

@@ -194,7 +194,7 @@ export const harUlikTilgjengelighet = (
 
 /* ───────────── Restriksjoner ───────────── */
 
-const TYPER_MED_RUTE: readonly TypeTiltakslokasjon[] = ["kjørerute", "sikkerRute"];
+export const TYPER_MED_RUTE: readonly TypeTiltakslokasjon[] = ["kjørerute", "sikkerRute"];
 
 export const TYPER_MED_BEVAR_ÅSTED: readonly TypeTiltakslokasjon[] = [
   "avsperring",
@@ -203,6 +203,42 @@ export const TYPER_MED_BEVAR_ÅSTED: readonly TypeTiltakslokasjon[] = [
   "faresone",
   "søketeigsone",
 ];
+
+/** Hvilke av de tre betingede egenskapene på Tiltakslokasjon som typen tillater. */
+export interface Tiltaksrestriksjoner {
+  typeFaresone: boolean;
+  typeRute: boolean;
+  bevarÅsted: boolean;
+}
+
+export const tiltaksrestriksjoner = (type: TypeTiltakslokasjon | ""): Tiltaksrestriksjoner => ({
+  typeFaresone: type === "faresone",
+  typeRute: type !== "" && TYPER_MED_RUTE.includes(type),
+  bevarÅsted: type !== "" && TYPER_MED_BEVAR_ÅSTED.includes(type),
+});
+
+export type BetingedeTiltaksegenskaper = Pick<
+  Tiltakslokasjon,
+  "typeFaresone" | "typeRute" | "bevarÅsted"
+>;
+
+/**
+ * De betingede egenskapene slik de skal være for en tiltakstype: egenskaper typen ikke tillater,
+ * tømmes, og bevarÅsted får verdien false når typen tillater den og ingen verdi er satt.
+ */
+export function betingedeEgenskaper(
+  type: TypeTiltakslokasjon | "",
+  nå: BetingedeTiltaksegenskaper,
+): BetingedeTiltaksegenskaper {
+  const tillatt = tiltaksrestriksjoner(type);
+  return {
+    ...(tillatt.typeFaresone && nå.typeFaresone !== undefined
+      ? { typeFaresone: nå.typeFaresone }
+      : {}),
+    ...(tillatt.typeRute && nå.typeRute !== undefined ? { typeRute: nå.typeRute } : {}),
+    ...(tillatt.bevarÅsted ? { bevarÅsted: nå.bevarÅsted ?? false } : {}),
+  };
+}
 
 const erTomTekst = (verdi: unknown) => typeof verdi !== "string" || verdi.trim() === "";
 
@@ -304,6 +340,12 @@ export function validerTiltakslokasjon(tiltak: Tiltakslokasjon): Valideringsfeil
       "prioritetTiltak skal være et heltall der 1 er høyest.",
     );
   }
+  if (tiltak.type === "faresone" && tiltak.typeFaresone === undefined) {
+    meld("Tiltakslokasjon.typeFaresone", "typeFaresone skal angis når type er faresone.");
+  }
+  if (TYPER_MED_RUTE.includes(tiltak.type) && tiltak.typeRute === undefined) {
+    meld("Tiltakslokasjon.typeRute", "typeRute skal angis når type er kjørerute eller sikkerRute.");
+  }
   if (tiltak.typeFaresone !== undefined && tiltak.type !== "faresone") {
     meld("Tiltakslokasjon.typeFaresone", "typeFaresone kan bare angis når type er faresone.");
   }
@@ -363,6 +405,57 @@ export function validerFramskrevetSkadested(framskrevet: FramskrevetSkadested): 
     ];
   }
   return [];
+}
+
+/* ───────────── Registrering: nye objekter i scenarioet ───────────── */
+
+export const medTiltakslokasjon = (s: Scenario, tiltak: Tiltakslokasjon): Scenario => ({
+  ...s,
+  tiltakslokasjoner: [...s.tiltakslokasjoner, tiltak],
+});
+
+export const medHendelse = (s: Scenario, hendelse: Hendelse): Scenario => ({
+  ...s,
+  hendelser: [...s.hendelser, hendelse],
+});
+
+/** Et nytt Objekt før observasjonen har gitt det /posisjon og /posisjonskvalitet. */
+export type ObjektUtenUtledning = Omit<Objekt, "posisjon" | "posisjonskvalitet" | "observasjonIds">;
+
+/**
+ * Legger til en observasjon, og eventuelt objektet og observatøren som følger med den. Hvert objekt
+ * observasjonen gjelder, får observasjonen i listen sin og /posisjon og /posisjonskvalitet utledet på nytt.
+ */
+export function medObservasjon(
+  s: Scenario,
+  observasjon: Observasjon,
+  nye: { objekt?: ObjektUtenUtledning; observatør?: Scenario["observatører"][number] } = {},
+): Scenario {
+  const id = observasjon.identifikasjon.lokalId;
+  const observasjoner = [...s.observasjoner, observasjon];
+  const nyttObjekt: Objekt[] = nye.objekt
+    ? [
+        {
+          ...nye.objekt,
+          posisjon: observasjon.objektPosisjon ?? observasjon.observertFraPosisjon,
+          posisjonskvalitet: "ikkeSatt",
+          observasjonIds: [],
+        },
+      ]
+    : [];
+  return {
+    ...s,
+    observatører: nye.observatør ? [...s.observatører, nye.observatør] : s.observatører,
+    observasjoner,
+    objekter: [...s.objekter, ...nyttObjekt].map((objekt) => {
+      if (!observasjon.objektIds.includes(objekt.identifikasjon.lokalId)) return objekt;
+      const observasjonIds = [...objekt.observasjonIds, id];
+      const utledet = utledObjektposisjon(
+        observasjoner.filter((o) => observasjonIds.includes(o.identifikasjon.lokalId)),
+      );
+      return { ...objekt, observasjonIds, ...(utledet ?? {}) };
+    }),
+  };
 }
 
 export function validerScenario(scenario: Scenario): Valideringsfeil[] {

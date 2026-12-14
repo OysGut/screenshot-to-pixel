@@ -1,4 +1,4 @@
-import { Radar } from "lucide-react";
+import { Plus, Radar } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { SCENARIOTID } from "@/data/ringerikeScenario";
 import { AKTØRFARGE, PERSPEKTIVER, formaterTid, type Perspektiv } from "@/lib/situasjonsbilde";
@@ -10,9 +10,10 @@ interface ToppfeltProps {
   fremhevEgenEtat: boolean;
   onFremhevEgenEtat: (på: boolean) => void;
   øvelse: string | null;
+  onRegistrer: () => void;
 }
 
-export function Toppfelt({ perspektiv, onPerspektiv, fremhevEgenEtat, onFremhevEgenEtat, øvelse }: ToppfeltProps) {
+export function Toppfelt({ perspektiv, onPerspektiv, fremhevEgenEtat, onFremhevEgenEtat, øvelse, onRegistrer }: ToppfeltProps) {
   const etatValgt = perspektiv !== "felles";
   return (
     <header className="shrink-0">
@@ -38,6 +39,15 @@ export function Toppfelt({ perspektiv, onPerspektiv, fremhevEgenEtat, onFremhevE
             </p>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={onRegistrer}
+          className="flex shrink-0 items-center gap-1.5 rounded-sm bg-primary px-3.5 py-2 text-sm font-bold text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <Plus className="size-4" strokeWidth={3} aria-hidden />
+          Registrer
+        </button>
 
         <div className="ml-auto flex items-center gap-2">
           <label

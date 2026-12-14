@@ -199,8 +199,11 @@ interface KartProps {
   fokus: { id: string; n: number } | null;
   zoom: number;
   autoGeneralisering: boolean;
+  /** Plasseringsmodus: kartklikk gir posisjon til registreringsskjemaet i stedet for å velge objekter. */
+  plassering: { linje: boolean; punkter: readonly GeoJSON.Position[] } | null;
   onVelg: (id: string) => void;
   onZoom: (zoom: number) => void;
+  onKartklikk: (posisjon: GeoJSON.Position) => void;
 }
 
 export default function Kart({
@@ -215,8 +218,10 @@ export default function Kart({
   fokus,
   zoom,
   autoGeneralisering,
+  plassering,
   onVelg,
   onZoom,
+  onKartklikk,
 }: KartProps) {
   const beholder = useRef<HTMLDivElement>(null);
   const kart = useRef<L.Map | null>(null);
@@ -224,6 +229,9 @@ export default function Kart({
   const zoomer = useRef(false);
   const velg = useRef(onVelg);
   velg.current = onVelg;
+  const utkastlag = useRef<L.LayerGroup | null>(null);
+  const kartklikk = useRef(onKartklikk);
+  kartklikk.current = onKartklikk;
   const meldZoom = useRef(onZoom);
   meldZoom.current = onZoom;
   const auto = useRef(autoGeneralisering);
@@ -244,6 +252,7 @@ export default function Kart({
       .addTo(map);
     L.control.scale({ imperial: false, position: "bottomleft" }).addTo(map);
     tegnelag.current = L.layerGroup().addTo(map);
+    utkastlag.current = L.layerGroup().addTo(map);
     kart.current = map;
 
     const oppdaterZoomklasser = () => {
@@ -273,8 +282,50 @@ export default function Kart({
       map.remove();
       kart.current = null;
       tegnelag.current = null;
+      utkastlag.current = null;
     };
   }, []);
+
+  const plasserer = plassering !== null;
+  useEffect(() => {
+    const map = kart.current;
+    const element = beholder.current;
+    if (!map || !element || !plasserer) return;
+    /* Klassen gjør objektene i kartet gjennomklikkbare, slik at hvert klikk gir en posisjon. */
+    element.classList.add("gh-plassering");
+    const vedKlikk = (hendelse: L.LeafletMouseEvent) =>
+      kartklikk.current([
+        Number(hendelse.latlng.lng.toFixed(6)),
+        Number(hendelse.latlng.lat.toFixed(6)),
+      ]);
+    map.on("click", vedKlikk);
+    return () => {
+      element.classList.remove("gh-plassering");
+      map.off("click", vedKlikk);
+    };
+  }, [plasserer]);
+
+  useEffect(() => {
+    const gruppe = utkastlag.current;
+    if (!gruppe) return;
+    gruppe.clearLayers();
+    if (!plassering?.linje) return;
+    const farge = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim();
+    const punkter = plassering.punkter.map(tilLatLng);
+    if (punkter.length > 1)
+      L.polyline(punkter, { color: farge, weight: 4, dashArray: "8 6", interactive: false }).addTo(
+        gruppe,
+      );
+    for (const punkt of punkter)
+      L.circleMarker(punkt, {
+        radius: 6,
+        color: farge,
+        weight: 2,
+        fillColor: farge,
+        fillOpacity: 0.5,
+        interactive: false,
+      }).addTo(gruppe);
+  }, [plassering]);
 
   useEffect(() => {
     const map = kart.current;
