@@ -211,7 +211,7 @@ export function Toppfelt({
             className="relative ml-1 flex shrink-0 items-center gap-1.5 rounded-sm border border-transparent px-2 py-2 text-xs font-medium text-muted-foreground hover:border-border hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <ShieldCheck className="size-4" aria-hidden />
-            Admin
+            <span className="max-[1500px]:sr-only">Admin</span>
             {erAdmin && (
               <span
                 role="img"

@@ -84,6 +84,16 @@ export function useRegistrering({ scenario, aktivHendelseId, aktør, onLagret }:
     setÅpen(true);
   };
 
+  /* Tømmer utkastene og lukker alt; utkast kan vise til objekter som ikke finnes etter nullstilling. */
+  const nullstill = () => {
+    setPlassering(null);
+    setÅpen(false);
+    setFane("tiltak");
+    setTiltak(nyttTiltak);
+    setObservasjon(nyObservasjon);
+    setHendelse(nyHendelse);
+  };
+
   const fullfør = (ferdig: Plassering) => {
     const geometri = geometriFraKlikk(ferdig.geometritype, ferdig.punkter);
     if (!geometri) return;
@@ -175,6 +185,7 @@ export function useRegistrering({ scenario, aktivHendelseId, aktør, onLagret }:
     kartklikk,
     fullførLinje: () => plassering && fullfør(plassering),
     avbryt,
+    nullstill,
     lagreTiltak,
     lagreObservasjon,
     lagreHendelse,

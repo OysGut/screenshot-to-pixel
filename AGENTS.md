@@ -63,3 +63,5 @@ use the editor.
 - Custom symbols and scale live in the store `src/lib/symbolregister.ts`, read by `SchemaSymbol` with `useSyncExternalStore`. Why: Leaflet markers are static markup without context. Uploaded SVG always passes `sanitizeSvg`.
 - File matching: `src/lib/symbolmatching.ts`; label rule (`LabelMode`): `src/lib/etiketter.ts`.
 - The focus pulse is drawn by `SchemaSymbol` (`puls`) from `src/utils/symbolFrameExtractor.ts`; CSS shows it for `.gh-valgt` and `.gh-puls`. No round rings on point symbols. Why: the pulse must match each symbol's own frame.
+- Auth: `AuthProvider`; `erAdmin` only hides UI, writes rely on RLS with `has_role`; admin is granted by trigger only for a confirmed e-mail. Why: client checks are not security.
+- Global symbols: cloud I/O only in `SymbolRegistryContext.tsx`, rows re-sanitised by `symbolerFraRader`, store updated after the write succeeds. Scenario reset (`nullstillScenario`) never touches symbols.

@@ -404,7 +404,7 @@ function Løsning({
   /* Nullstiller alt brukeren har lagt inn eller endret. Symbolregisteret røres ikke. */
   const nullstillScenario = () => {
     setAdminÅpen(false);
-    registrering.avbryt();
+    registrering.nullstill();
     setScenario(structuredClone(ringerikeScenario));
     setValgtId(null);
     setAktivHendelseId(null);
