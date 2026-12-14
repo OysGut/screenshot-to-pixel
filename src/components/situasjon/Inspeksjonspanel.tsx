@@ -22,6 +22,7 @@ import {
   aktørerSomStyrerPrioritet,
   type Perspektivendring,
 } from "@/utils/schemaValidation";
+import { SchemaSymbol, nøkkelForObjekt } from "@/utils/symbolMapper";
 import { fargevariabel } from "./Merker";
 
 const FELLES_NØKLER = [
@@ -69,9 +70,11 @@ interface PanelProps {
 }
 
 export function Inspeksjonspanel({ oppføring, register, perspektiv, onVelg, onAktørPerspektiv, onLukk }: PanelProps) {
+  const symbol = oppføring ? nøkkelForObjekt(oppføring.klasse, oppføring.data) : null;
   return (
     <aside className="flex w-[380px] shrink-0 flex-col border-l border-border bg-panel" aria-label="Inspeksjon av valgt objekt">
       <div className="flex items-start gap-3 border-b border-border px-4 py-3">
+        {symbol && <SchemaSymbol {...symbol} size={44} className="mt-1" />}
         <div className="min-w-0 flex-1">
           {oppføring ? (
             <>

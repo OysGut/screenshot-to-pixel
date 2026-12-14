@@ -3,6 +3,7 @@ import { ClientOnly, createFileRoute } from "@tanstack/react-router";
 import { PanelRightOpen } from "lucide-react";
 
 import { Inspeksjonspanel } from "@/components/situasjon/Inspeksjonspanel";
+import { Tegnforklaring } from "@/components/situasjon/Tegnforklaring";
 import { Tidslinje } from "@/components/situasjon/Tidslinje";
 import { Toppfelt } from "@/components/situasjon/Toppfelt";
 import { Venstrepanel } from "@/components/situasjon/Venstrepanel";
@@ -144,7 +145,7 @@ function Situasjonsbilde() {
           onLag={(id, på) => setLag((forrige) => ({ ...forrige, [id]: på }))}
         />
 
-        <main className="relative min-w-0 flex-1">
+        <main className="relative isolate min-w-0 flex-1">
           <ClientOnly fallback={<Kartlaster />}>
             <Suspense fallback={<Kartlaster />}>
               <Kart
@@ -162,10 +163,11 @@ function Situasjonsbilde() {
             </Suspense>
           </ClientOnly>
 
+          <div className="absolute left-3 top-3 z-[1000] flex items-start gap-2">
           <div
             role="radiogroup"
             aria-label="Bakgrunnskart"
-            className="absolute left-3 top-3 z-[1000] flex overflow-hidden rounded-sm border border-border bg-panel shadow-lg"
+            className="flex overflow-hidden rounded-sm border border-border bg-panel shadow-lg"
           >
             {BAKGRUNNSKART.map((kart) => (
               <button
@@ -183,6 +185,8 @@ function Situasjonsbilde() {
                 {kart.navn}
               </button>
             ))}
+          </div>
+          <Tegnforklaring scenario={scenario} />
           </div>
 
           <Tidslinje

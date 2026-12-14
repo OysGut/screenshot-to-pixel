@@ -81,6 +81,7 @@
   --color-prio-middels: var(--prio-middels);
   --color-prio-lav: var(--prio-lav);
   --color-prio-ingen: var(--prio-ingen);
+  --color-kartprove: var(--kartprove);
   --color-json-nokkel: var(--json-nokkel);
   --color-json-tekst: var(--json-tekst);
   --color-json-tall: var(--json-tall);
@@ -175,6 +176,12 @@
   --kart-rutenett: oklch(0.3 0.03 250);
   --bygg-hvit: oklch(0.99 0 0);
   --bygg-sort: oklch(0.15 0 0);
+
+  /* Kartsymboler: SVG-filene er svarte streker uten bakgrunn og får en lys flate bak seg */
+  --symbol-bak: oklch(0.99 0 0);
+  --symbol-strek: oklch(0.15 0 0);
+  --symbol-skygge: oklch(0 0 0 / 55%);
+  --kartprove: oklch(0.84 0.012 250);
 
   /* Røntgenvisning */
   --json-nokkel: oklch(0.8 0.1 230);
@@ -279,8 +286,23 @@
   opacity: 0.35;
 }
 
-.gh-egen > :first-child {
+.gh-egen > :first-child:not(.gh-sym) {
   box-shadow: 0 0 0 2px oklch(0.99 0 0), 0 0 0 4px var(--varsel-svart), 0 3px 10px oklch(0 0 0 / 55%);
+}
+
+.gh-egen > .gh-sym {
+  transform: scale(1.18);
+  filter: drop-shadow(0 0 1.5px var(--symbol-bak)) drop-shadow(0 0 1.5px var(--symbol-bak))
+    drop-shadow(0 2px 4px var(--symbol-skygge));
+}
+
+/* Etiketter under symbolet, slik at selve symbolet står midt på posisjonen. */
+.gh-m > .gh-under {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-top: 4px;
+  transform: translateX(-50%);
 }
 
 .gh-merke.gh-tid {
@@ -295,32 +317,133 @@
   bottom: 68px;
 }
 
-.gh-valgt > :first-child {
+.gh-valgt > :first-child:not(.gh-sym) {
   outline: 3px solid var(--primary);
   outline-offset: 3px;
 }
 
-.gh-hendelse {
-  width: 34px;
-  height: 34px;
-  transform: rotate(45deg);
-  margin: 7px;
-  background: var(--f);
-  border: 3px solid var(--varsel-svart);
-  box-shadow: 0 0 0 2px oklch(1 0 0 / 90%), 0 4px 12px oklch(0 0 0 / 50%);
-  display: grid;
-  place-items: center;
+/* Valgt symbol: fast ring og en puls utenfor, uten å dekke selve symbolet. */
+.gh-valgt > .gh-sym::before,
+.gh-valgt > .gh-sym::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border: 3px solid var(--primary);
+  border-radius: 9999px;
+  pointer-events: none;
 }
 
-.gh-hendelse span {
-  transform: rotate(-45deg);
-  font-weight: 700;
-  font-size: 15px;
-  color: var(--varsel-svart);
+.gh-valgt > .gh-sym::after {
+  animation: gh-puls 1.6s ease-out infinite;
 }
 
-.gh-hendelse.gh-ovelse {
-  box-shadow: 0 0 0 4px var(--varsel), 0 0 0 7px var(--varsel-svart);
+@keyframes gh-puls {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gh-valgt > .gh-sym::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* ───────────── Kartsymboler fra public/symbols (SchemaSymbol) ───────────── */
+
+.gh-sym {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--s, 32px);
+  height: var(--s, 32px);
+  filter: drop-shadow(0 1px 2px var(--symbol-skygge));
+  --form: none;
+}
+
+.gh-sym > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+}
+
+.gh-sym-bak,
+.gh-sym-kant {
+  position: absolute;
+  inset: 0;
+  clip-path: var(--form);
+}
+
+.gh-sym-bak {
+  background: var(--bak, var(--symbol-bak));
+  transform: scale(0.93);
+}
+
+.gh-sym-kant {
+  background: var(--kant);
+  transform: scale(1.17);
+}
+
+.gh-sym-femkant {
+  --form: polygon(50% 0, 100% 38.2%, 80.9% 100%, 19.1% 100%, 0 38.2%);
+}
+
+.gh-sym-firkant {
+  --form: inset(0);
+}
+
+.gh-sym-sirkel,
+.gh-sym-skive {
+  --form: circle(50%);
+}
+
+.gh-sym-diamant {
+  --form: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.gh-sym-skive .gh-sym-bak {
+  transform: none;
+}
+
+.gh-sym-skive > img {
+  inset: 15%;
+  width: 70%;
+  height: 70%;
+}
+
+.gh-sym-ingen .gh-sym-kant {
+  display: none;
+}
+
+.gh-sym-ikon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 54%;
+  height: 54%;
+  transform: translate(-50%, -50%);
+  color: var(--symbol-strek);
+}
+
+.gh-sym-femkant .gh-sym-ikon {
+  top: 57%;
+  width: 46%;
+  height: 46%;
+}
+
+.gh-sym-diamant .gh-sym-ikon {
+  width: 42%;
+  height: 42%;
 }
 
 .gh-etikett {
@@ -343,12 +466,12 @@
 .gh-ressurs {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   background: oklch(0.2 0.017 250);
   color: oklch(0.98 0 0);
   border: 2px solid var(--f);
   border-radius: 3px;
-  padding: 3px 5px;
+  padding: 2px 4px;
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
@@ -373,64 +496,6 @@
   height: 8px;
   border-radius: 9999px;
   background: var(--p);
-}
-
-.gh-tiltak {
-  min-width: 26px;
-  height: 26px;
-  padding: 0 4px;
-  border-radius: 9999px;
-  background: oklch(0.98 0 0);
-  color: var(--varsel-svart);
-  border: 3px solid var(--f);
-  display: grid;
-  place-items: center;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  box-shadow: 0 2px 8px oklch(0 0 0 / 45%);
-}
-
-.gh-kontekst {
-  width: 24px;
-  height: 24px;
-  background: var(--kart-kontekst);
-  color: var(--varsel-svart);
-  border: 2px solid var(--varsel-svart);
-  border-radius: 3px;
-  transform: rotate(45deg);
-  display: grid;
-  place-items: center;
-  margin: 4px;
-  box-shadow: 0 2px 8px oklch(0 0 0 / 45%);
-}
-
-.gh-kontekst span {
-  transform: rotate(-45deg);
-  font-weight: 800;
-  font-size: 13px;
-}
-
-.gh-objekt {
-  width: 22px;
-  height: 22px;
-  border-radius: 9999px;
-  background: var(--kart-objekt);
-  color: oklch(0.99 0 0);
-  border: 2px solid oklch(0.99 0 0);
-  display: grid;
-  place-items: center;
-  font-size: 11px;
-  font-weight: 700;
-  box-shadow: 0 2px 8px oklch(0 0 0 / 45%);
-}
-
-.gh-observasjon {
-  width: 14px;
-  height: 14px;
-  border-radius: 9999px;
-  background: oklch(0.99 0 0);
-  border: 3px solid var(--kart-objekt);
 }
 
 .gh-merke {

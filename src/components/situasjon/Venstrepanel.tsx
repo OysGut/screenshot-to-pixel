@@ -14,6 +14,7 @@ import {
   type Perspektiv,
 } from "@/lib/situasjonsbilde";
 import type { Hendelse, Scenario } from "@/types/geografiskeHendelser";
+import { SchemaSymbol, hendelsesnøkkel, ressursnøkkel, tonetBakgrunn } from "@/utils/symbolMapper";
 import { Merke, Vurderingsmerker, fargevariabel, Øvelsesmerke } from "./Merker";
 
 interface VenstrepanelProps {
@@ -64,9 +65,7 @@ export function Venstrepanel({
             aktiv ? "bg-accent" : "bg-card hover:bg-secondary"
           }`}
         >
-          <span className="mt-0.5 grid size-7 place-items-center rounded-sm bg-(--f) text-sm font-bold text-varsel-svart">
-            {type.bokstav}
-          </span>
+          <SchemaSymbol {...hendelsesnøkkel(hendelse)} size={34} kant="var(--f)" className="mx-1 mt-1.5" />
           <span className="min-w-0">
             <span className="block text-sm font-semibold leading-snug text-foreground">{hendelse.betegnelse}</span>
             <span className="mt-0.5 block truncate text-xs text-muted-foreground">
@@ -124,6 +123,7 @@ export function Venstrepanel({
                   id === valgtId ? "bg-accent" : "bg-card hover:bg-secondary"
                 }`}
               >
+                <SchemaSymbol {...ressursnøkkel(ressurs)} size={26} bakgrunn={tonetBakgrunn(AKTØRFARGE[ressurs.aktør])} />
                 <span
                   style={fargevariabel(AKTØRFARGE[ressurs.aktør])}
                   className="rounded-sm border-2 border-dashed border-(--f) px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground"
