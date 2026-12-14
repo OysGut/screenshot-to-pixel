@@ -1,6 +1,7 @@
 import type * as GeoJSON from "geojson";
 import type {
   AktørPerspektiv,
+  Hovedaktør,
   FramskrevetSkadested,
   Hendelse,
   Kompleksitet,
@@ -63,6 +64,39 @@ export function utledKompleksitet(perspektiver: readonly AktørPerspektiv[]): Ko
     if (KOMPLEKSITET_RANG[verdi] > KOMPLEKSITET_RANG[høyest]) høyest = verdi;
   }
   return høyest;
+}
+
+/** Aktørene som har satt den høyeste prioriteten, altså de som styrer /prioritet. */
+export function aktørerSomStyrerPrioritet(perspektiver: readonly AktørPerspektiv[]): Hovedaktør[] {
+  const utledet = utledPrioritet(perspektiver);
+  if (utledet === "ikkeSatt") return [];
+  return perspektiver.filter((p) => p.prioritet === utledet).map((p) => p.aktør);
+}
+
+/** Aktørene som har satt den høyeste kompleksiteten, altså de som styrer /kompleksitet. */
+export function aktørerSomStyrerKompleksitet(perspektiver: readonly AktørPerspektiv[]): Hovedaktør[] {
+  const utledet = utledKompleksitet(perspektiver);
+  if (utledet === "ikkeSatt") return [];
+  return perspektiver.filter((p) => p.kompleksitet === utledet).map((p) => p.aktør);
+}
+
+export type Perspektivendring = { prioritet: PrioritetHendelse } | { kompleksitet: Kompleksitet };
+
+/**
+ * Setter én aktørs vurdering av en hendelse og utleder /prioritet og /kompleksitet på nytt.
+ * En aktør uten vurdering fra før får et nytt aktørperspektiv.
+ */
+export function medAktørPerspektiv<H extends Hendelse>(hendelse: H, aktør: Hovedaktør, endring: Perspektivendring): H {
+  const finnes = hendelse.aktørPerspektiv.some((p) => p.aktør === aktør);
+  const aktørPerspektiv: AktørPerspektiv[] = finnes
+    ? hendelse.aktørPerspektiv.map((p) => (p.aktør === aktør ? { ...p, ...endring } : p))
+    : [...hendelse.aktørPerspektiv, { aktør, prioritet: "ikkeSatt", ...endring }];
+  return {
+    ...hendelse,
+    aktørPerspektiv,
+    prioritet: utledPrioritet(aktørPerspektiv),
+    kompleksitet: utledKompleksitet(aktørPerspektiv),
+  };
 }
 
 export interface UtledetObjektposisjon {

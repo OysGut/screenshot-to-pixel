@@ -3,12 +3,14 @@ import type * as GeoJSON from "geojson";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
-import { FARGEKODE_BYGG, etikett, finnKodeverdi } from "@/data/codelists";
+import { FARGEKODE_BYGG, KOMPLEKSITET, PRIORITET_HENDELSE, etikett, finnKodeverdi } from "@/data/codelists";
 import { SCENARIOTID } from "@/data/ringerikeScenario";
 import {
   AKTØRFARGE,
+  BYGGFARGE,
   PRIORITETSFARGE,
   TILGJENGELIGHETSFARGE,
+  VURDERINGSNAVN,
   alleKoordinater,
   fokusgeometrier,
   hendelsestype,
@@ -18,9 +20,19 @@ import {
   type Perspektiv,
   type Register,
 } from "@/lib/situasjonsbilde";
+import {
+  framskrivningssynlighet,
+  nåsituasjonDempet,
+  tidsetikett,
+  timerFram,
+  type Synlighet,
+  type Tidssteg,
+} from "@/lib/tidslinje";
 import type {
   Aktør,
   FargekodeBygg,
+  Hendelsesområde,
+  Innsatsområde,
   Scenario,
   Tiltakslokasjon,
   TypeFaresone,
@@ -91,12 +103,26 @@ const BYGGANKER: Record<FargekodeBygg, "over" | "under" | "venstre" | "hoyre"> =
   rød: "hoyre",
 };
 
-const BYGGFARGE: Record<FargekodeBygg, { farge: string; kant: string }> = {
-  hvit: { farge: "--bygg-hvit", kant: "--bygg-sort" },
-  sort: { farge: "--bygg-sort", kant: "--bygg-hvit" },
-  grønn: { farge: "--sone-gronn", kant: "--bygg-sort" },
-  rød: { farge: "--sone-rod", kant: "--bygg-sort" },
-};
+type Anker = "midt" | "over" | "under" | "venstre" | "hoyre";
+
+/**
+ * Hvor tidsetiketten for en nåsituasjon eller framskrivning plasseres. Hvert tidspunkt får sitt eget
+ * hjørne av geometrien, slik at «Nå», «+1t» og «+3t» ikke havner oppå hverandre.
+ */
+function etikettsted(geometri: GeoJSON.Geometry, timer: number | null | "nå"): { posisjon: L.LatLngTuple; anker: Anker } {
+  const koordinater = alleKoordinater(geometri);
+  const ytterst = (verdi: (c: GeoJSON.Position) => number) =>
+    tilLatLng(koordinater.reduce((beste, c) => (verdi(c) > verdi(beste) ? c : beste), koordinater[0] ?? [0, 0]));
+  const tidlig = timer !== "nå" && timer !== null && timer <= 1;
+  if (geometri.type === "LineString") {
+    if (timer === "nå") return { posisjon: tilLatLng(koordinater[0] ?? [0, 0]), anker: "venstre" };
+    if (tidlig) return { posisjon: midtpunkt(geometri), anker: "under" };
+    return { posisjon: tilLatLng(koordinater[koordinater.length - 2] ?? [0, 0]), anker: "hoyre" };
+  }
+  if (timer === "nå") return { posisjon: ytterst((c) => c[1] ?? 0), anker: "over" };
+  if (tidlig) return { posisjon: ytterst((c) => -(c[1] ?? 0)), anker: "under" };
+  return { posisjon: ytterst((c) => c[0] ?? 0), anker: "hoyre" };
+}
 
 interface KartProps {
   scenario: Scenario;
@@ -104,12 +130,25 @@ interface KartProps {
   lag: Lagvalg;
   perspektiv: Perspektiv;
   bakgrunn: BakgrunnId;
+  tidssteg: Tidssteg;
+  fremhevEgenEtat: boolean;
   valgtId: string | null;
   fokus: { id: string; n: number } | null;
   onVelg: (id: string) => void;
 }
 
-export default function Kart({ scenario, register, lag, perspektiv, bakgrunn, valgtId, fokus, onVelg }: KartProps) {
+export default function Kart({
+  scenario,
+  register,
+  lag,
+  perspektiv,
+  bakgrunn,
+  tidssteg,
+  fremhevEgenEtat,
+  valgtId,
+  fokus,
+  onVelg,
+}: KartProps) {
   const beholder = useRef<HTMLDivElement>(null);
   const kart = useRef<L.Map | null>(null);
   const tegnelag = useRef<L.LayerGroup | null>(null);
@@ -182,7 +221,10 @@ export default function Kart({ scenario, register, lag, perspektiv, bakgrunn, va
 
     const stiler = getComputedStyle(document.documentElement);
     const farge = (variabel: string) => stiler.getPropertyValue(variabel).trim();
-    const dempet = (aktør: Aktør) => perspektiv !== "felles" && aktør !== perspektiv;
+    const fremhever = fremhevEgenEtat && perspektiv !== "felles";
+    const dempet = (aktør: Aktør) => fremhever && aktør !== perspektiv;
+    const egen = (aktør: Aktør) => fremhever && aktør === perspektiv;
+    const etatvalg = (aktør: Aktør) => ({ styrke: dempet(aktør) ? 0.35 : 1, fremhevet: egen(aktør) });
 
     const koble = (lag: L.Layer, id: string, tittel: string) => {
       lag.bindTooltip(tittel, { sticky: true, className: "gh-tooltip", direction: "top", offset: [0, -8] });
@@ -197,7 +239,7 @@ export default function Kart({ scenario, register, lag, perspektiv, bakgrunn, va
       geometri: GeoJSON.Geometry,
       stil: L.PathOptions,
       tittel: string,
-      erDempet = false,
+      valg: { styrke?: number; fremhevet?: boolean } = {},
     ) => {
       if (geometri.type !== "Polygon" && geometri.type !== "LineString") return;
       const punkter =
@@ -215,10 +257,11 @@ export default function Kart({ scenario, register, lag, perspektiv, bakgrunn, va
           interactive: false,
         }).addTo(gruppe);
       }
-      const styrke = erDempet ? 0.3 : 1;
+      const styrke = valg.styrke ?? 1;
       const form = lagForm({
         bubblingMouseEvents: false,
         ...stil,
+        weight: (stil.weight ?? 3) + (valg.fremhevet ? 2.5 : 0),
         opacity: (stil.opacity ?? 1) * styrke,
         fillOpacity: (stil.fillOpacity ?? 0.2) * styrke,
       }).addTo(gruppe);
@@ -230,9 +273,14 @@ export default function Kart({ scenario, register, lag, perspektiv, bakgrunn, va
       posisjon: L.LatLngTuple,
       html: string,
       tittel: string,
-      valg: { dempet?: boolean; z?: number; dx?: number } = {},
+      valg: { dempet?: boolean; egen?: boolean; z?: number; dx?: number } = {},
     ) => {
-      const klasser = ["gh-m", id === valgtId ? "gh-valgt" : "", valg.dempet ? "gh-dempet" : ""].join(" ");
+      const klasser = [
+        "gh-m",
+        id === valgtId ? "gh-valgt" : "",
+        valg.dempet ? "gh-dempet" : "",
+        valg.egen ? "gh-egen" : "",
+      ].join(" ");
       const markør = L.marker(posisjon, {
         icon: L.divIcon({
           className: "gh-ikon",
@@ -249,14 +297,17 @@ export default function Kart({ scenario, register, lag, perspektiv, bakgrunn, va
     const merke = (
       posisjon: L.LatLngTuple,
       tekst: string,
-      zoomklasse: "" | "gh-merke-z13" | "gh-merke-z16",
-      anker: "midt" | "over" | "under" | "venstre" | "hoyre" = "midt",
+      zoomklasse: "" | "gh-merke-z13" | "gh-merke-z16" | "gh-tid",
+      anker: Anker = "midt",
+      kantfarge = "",
     ) => {
       L.marker(posisjon, {
         icon: L.divIcon({
           className: "gh-ikon",
           iconSize: [0, 0],
-          html: `<div class="gh-m gh-anker-${anker}"><div class="gh-merke ${zoomklasse}">${esc(tekst)}</div></div>`,
+          html: `<div class="gh-m gh-anker-${anker}"><div class="gh-merke ${zoomklasse}" style="${
+            kantfarge ? `--t:${kantfarge}` : ""
+          }">${esc(tekst)}</div></div>`,
         }),
         interactive: false,
         keyboard: false,
@@ -270,61 +321,57 @@ export default function Kart({ scenario, register, lag, perspektiv, bakgrunn, va
       return oppføring.undertittel ? `${oppføring.tittel} – ${oppføring.undertittel}` : oppføring.tittel;
     };
 
-    const timerFram = (iso: string | undefined) => {
-      if (!iso) return "";
-      const timer = Math.round((Date.parse(iso) - Date.parse(SCENARIOTID)) / 3_600_000);
-      return `+${timer} t`;
+    const nåStyrke = nåsituasjonDempet(tidssteg) ? 0.45 : 1;
+    const visNåEtiketter = tidssteg === "alle" && lag.framskrivning;
+
+    const prognose = (estimertTidspunkt: string | undefined) => {
+      const timer = timerFram(estimertTidspunkt, SCENARIOTID);
+      const synlighet: Synlighet = lag.framskrivning ? framskrivningssynlighet(timer, tidssteg) : "skjult";
+      return { timer, synlighet, etikett: tidsetikett(timer) };
+    };
+
+    const prognosestil = (synlighet: Synlighet, linjefarge: string, vekt: number): L.PathOptions =>
+      synlighet === "tydelig"
+        ? { color: linjefarge, weight: vekt, dashArray: "12 8", fillOpacity: 0.07 }
+        : { color: linjefarge, weight: Math.max(1.5, vekt - 2), dashArray: "3 9", opacity: 0.65, fillOpacity: 0.02 };
+
+    const tidsmerke = (geometri: GeoJSON.Geometry, timer: number | null | "nå", tekst: string, kantfarge: string) => {
+      const sted = etikettsted(geometri, timer);
+      merke(sted.posisjon, tekst, "gh-tid", sted.anker, kantfarge);
     };
 
     /* Flater tegnes fra størst til minst, slik at de minste alltid kan klikkes. */
 
-    if (lag.framskrivning) {
-      for (const område of scenario.hendelsesområder) {
-        for (const f of område.scenario) {
-          flateEllerLinje(
-            f.identifikasjon.lokalId,
-            f.flate,
-            { color: farge("--kart-hendelsesomrade"), weight: 2, dashArray: "10 8", fillOpacity: 0.03 },
-            `${tittelFor(f.identifikasjon.lokalId)} (${timerFram(f.estimertTidspunkt)})`,
-          );
+    const tegnOmråder = (
+      områder: readonly (Hendelsesområde | Innsatsområde)[],
+      navn: string,
+      variabel: string,
+      vekt: number,
+      fyll: number,
+      visNå: boolean,
+    ) => {
+      const linjefarge = farge(variabel);
+      for (const område of områder) {
+        const framskrivninger = område.scenario
+          .map((f) => ({ f, ...prognose(f.estimertTidspunkt) }))
+          .filter((p) => p.synlighet !== "skjult")
+          .sort((a, b) => (b.timer ?? 0) - (a.timer ?? 0));
+        for (const { f, timer, synlighet, etikett: tid } of framskrivninger) {
+          const id = f.identifikasjon.lokalId;
+          flateEllerLinje(id, f.flate, prognosestil(synlighet, linjefarge, vekt + 0.5), `${tittelFor(id)} (${tid})`);
+          tidsmerke(f.flate, timer, `${navn} ${tid}`, linjefarge);
         }
+        if (!visNå) continue;
+        const id = område.identifikasjon.lokalId;
+        flateEllerLinje(id, område.flate, { color: linjefarge, weight: vekt, fillOpacity: fyll }, tittelFor(id), {
+          styrke: nåStyrke,
+        });
+        if (visNåEtiketter && område.scenario.length > 0) tidsmerke(område.flate, "nå", `${navn} · Nå`, linjefarge);
       }
-    }
+    };
 
-    if (lag.hendelsesområde) {
-      for (const område of scenario.hendelsesområder) {
-        flateEllerLinje(
-          område.identifikasjon.lokalId,
-          område.flate,
-          { color: farge("--kart-hendelsesomrade"), weight: 2.5, fillOpacity: 0.08 },
-          tittelFor(område.identifikasjon.lokalId),
-        );
-      }
-    }
-
-    if (lag.framskrivning) {
-      for (const område of scenario.innsatsområder) {
-        for (const f of område.scenario) {
-          flateEllerLinje(
-            f.identifikasjon.lokalId,
-            f.flate,
-            { color: farge("--kart-innsatsomrade"), weight: 2, dashArray: "10 8", fillOpacity: 0.03 },
-            `${tittelFor(f.identifikasjon.lokalId)} (${timerFram(f.estimertTidspunkt)})`,
-          );
-        }
-      }
-    }
-
-    if (lag.innsatsområde) {
-      for (const område of scenario.innsatsområder) {
-        flateEllerLinje(
-          område.identifikasjon.lokalId,
-          område.flate,
-          { color: farge("--kart-innsatsomrade"), weight: 3, fillOpacity: 0.07 },
-          tittelFor(område.identifikasjon.lokalId),
-        );
-      }
-    }
+    tegnOmråder(scenario.hendelsesområder, "Hendelsesområde", "--kart-hendelsesomrade", 2.5, 0.08, lag.hendelsesområde);
+    tegnOmråder(scenario.innsatsområder, "Innsatsområde", "--kart-innsatsomrade", 3, 0.07, lag.innsatsområde);
 
     const tiltaksstil = (tiltak: Tiltakslokasjon): L.PathOptions => {
       switch (tiltak.type) {
@@ -369,42 +416,47 @@ export default function Kart({ scenario, register, lag, perspektiv, bakgrunn, va
           tiltak.posisjon,
           tiltaksstil(tiltak),
           tittelFor(tiltak.identifikasjon.lokalId),
-          dempet(tiltak.aktør),
+          etatvalg(tiltak.aktør),
         );
       }
     }
 
     if (lag.skadested) {
       for (const skadested of scenario.skadesteder) {
+        const id = skadested.identifikasjon.lokalId;
         const stil: L.PathOptions =
           skadested.typeSkadested === "brentOmråde"
             ? { color: farge("--kart-brent"), weight: 2, fillOpacity: 0.6 }
             : skadested.typeSkadested === "brannfront"
-              ? { color: farge("--kart-brann"), weight: 7 }
+              ? { color: farge("--kart-brannfront"), weight: 7 }
               : skadested.typeSkadested === "aktivtBrannområde"
-                ? { color: farge("--kart-brann"), weight: 2, fillOpacity: 0.45 }
+                ? { color: farge("--kart-brann"), weight: 2, fillOpacity: 0.5 }
                 : { color: farge("--prio-hoy"), weight: 3, fillOpacity: 0.3 };
-        flateEllerLinje(
-          skadested.identifikasjon.lokalId,
-          skadested.sted,
-          stil,
-          tittelFor(skadested.identifikasjon.lokalId),
-        );
+        flateEllerLinje(id, skadested.sted, stil, tittelFor(id), { styrke: nåStyrke });
+        if (visNåEtiketter && skadested.framskriving.length > 0) {
+          tidsmerke(skadested.sted, "nå", `${register.get(id)?.tittel ?? "Skadested"} · Nå`, stil.color ?? "");
+        }
       }
     }
 
-    if (lag.framskrivning) {
-      for (const skadested of scenario.skadesteder) {
-        for (const f of skadested.framskriving) {
-          const tid = timerFram(f.estimertTidspunkt);
-          flateEllerLinje(
-            f.identifikasjon.lokalId,
-            f.sted,
-            { color: farge("--kart-framskriving"), weight: 4, dashArray: "10 8", fillOpacity: 0.05 },
-            `${tittelFor(f.identifikasjon.lokalId)} (${tid})`,
-          );
-          merke(midtpunkt(f.sted), `Brannfront ${tid}`, "gh-merke-z13");
+    for (const skadested of scenario.skadesteder) {
+      const navn = register.get(skadested.identifikasjon.lokalId)?.tittel ?? "Skadested";
+      for (const f of skadested.framskriving) {
+        const { timer, synlighet, etikett: tid } = prognose(f.estimertTidspunkt);
+        if (synlighet === "skjult") continue;
+        const id = f.identifikasjon.lokalId;
+        const linjefarge = farge(timer !== null && timer <= 1 ? "--kart-prognose-1t" : "--kart-prognose-3t");
+        const stil = prognosestil(synlighet, linjefarge, 5);
+        if (f.sted.type === "LineString") {
+          L.polyline(f.sted.coordinates.map(tilLatLng), {
+            color: farge("--kart-kontur"),
+            weight: (stil.weight ?? 3) + 3,
+            opacity: synlighet === "tydelig" ? 0.85 : 0.45,
+            interactive: false,
+          }).addTo(gruppe);
         }
+        flateEllerLinje(id, f.sted, stil, `${tittelFor(id)} (${tid})`);
+        tidsmerke(f.sted, timer, `${navn} ${tid}`, linjefarge);
       }
     }
 
@@ -416,7 +468,7 @@ export default function Kart({ scenario, register, lag, perspektiv, bakgrunn, va
           ressurs.synsfelt,
           { color: farge("--kart-drone"), weight: 2, fillOpacity: 0.32 },
           `Synsfelt ${ressurs.ressursID}`,
-          dempet(ressurs.aktør),
+          etatvalg(ressurs.aktør),
         );
       }
     }
@@ -463,7 +515,7 @@ export default function Kart({ scenario, register, lag, perspektiv, bakgrunn, va
       for (const tiltak of tiltakEtterStørrelse) {
         const id = tiltak.identifikasjon.lokalId;
         if (tiltak.posisjon.type === "LineString") {
-          flateEllerLinje(id, tiltak.posisjon, tiltaksstil(tiltak), tittelFor(id), dempet(tiltak.aktør));
+          flateEllerLinje(id, tiltak.posisjon, tiltaksstil(tiltak), tittelFor(id), etatvalg(tiltak.aktør));
         }
       }
     }
@@ -477,10 +529,11 @@ export default function Kart({ scenario, register, lag, perspektiv, bakgrunn, va
           kontekst.posisjon,
           { color: farge("--kart-kontekst"), weight: 5, dashArray: "2 9", fillOpacity: 0.15 },
           tittelFor(id),
-          dempet(kontekst.aktør),
+          etatvalg(kontekst.aktør),
         );
         symbol(id, midtpunkt(kontekst.posisjon), `<div class="gh-kontekst"><span>ϟ</span></div>`, tittelFor(id), {
           dempet: dempet(kontekst.aktør),
+          egen: egen(kontekst.aktør),
         });
       }
     }
@@ -507,6 +560,7 @@ export default function Kart({ scenario, register, lag, perspektiv, bakgrunn, va
         const id = kontekst.identifikasjon.lokalId;
         symbol(id, tilLatLng(kontekst.posisjon.coordinates), `<div class="gh-kontekst"><span>!</span></div>`, tittelFor(id), {
           dempet: dempet(kontekst.aktør),
+          egen: egen(kontekst.aktør),
           z: 200,
         });
       }
@@ -522,7 +576,7 @@ export default function Kart({ scenario, register, lag, perspektiv, bakgrunn, va
           tilLatLng(tiltak.posisjon.coordinates),
           `<div class="gh-tiltak" style="--f:var(${AKTØRFARGE[tiltak.aktør]})">${esc(kode)}</div>`,
           tittelFor(id),
-          { dempet: dempet(tiltak.aktør), z: 300 },
+          { dempet: dempet(tiltak.aktør), egen: egen(tiltak.aktør), z: 300 },
         );
       }
     }
@@ -555,7 +609,7 @@ export default function Kart({ scenario, register, lag, perspektiv, bakgrunn, va
             `<i class="gh-prikk" style="--p:var(${TILGJENGELIGHETSFARGE[ressurs.tilgjengelighetHendelse]})"></i>` +
             `<b>${esc(ressurs.ressursID)}</b></div>`,
           `${tittelFor(id)}${fri ? " (fri ressurs)" : ""}`,
-          { dempet: dempet(ressurs.aktør), z: 500 },
+          { dempet: dempet(ressurs.aktør), egen: egen(ressurs.aktør), z: 500 },
         );
       }
     }
@@ -565,16 +619,21 @@ export default function Kart({ scenario, register, lag, perspektiv, bakgrunn, va
       const vurdering = vurderingFor(hendelse, perspektiv);
       const prioritetsfarge = PRIORITETSFARGE[vurdering?.prioritet ?? "ikkeSatt"];
       const øvelse = hendelse.øvelse ? "gh-ovelse" : "";
+      const vurderingstekst = !vurdering
+        ? `${VURDERINGSNAVN[perspektiv]}: ikke vurdert`
+        : perspektiv === "felles"
+          ? `/prioritet: ${etikett(PRIORITET_HENDELSE, vurdering.prioritet).toLowerCase()} · /kompleksitet: ${etikett(KOMPLEKSITET, vurdering.kompleksitet).toLowerCase()}`
+          : `${VURDERINGSNAVN[perspektiv]}: prioritet ${etikett(PRIORITET_HENDELSE, vurdering.prioritet).toLowerCase()}, ${etikett(KOMPLEKSITET, vurdering.kompleksitet).toLowerCase()}`;
       symbol(
         id,
         tilLatLng(hendelse.punkt.coordinates),
         `<div class="gh-hendelse ${øvelse}" style="--f:var(${prioritetsfarge})"><span>${hendelsestype(hendelse).bokstav}</span></div>` +
           `<div class="gh-etikett ${øvelse}">${esc(hendelse.betegnelse ?? "")}</div>`,
-        tittelFor(id),
+        `${tittelFor(id)} · ${vurderingstekst}`,
         { z: 1000 },
       );
     }
-  }, [scenario, register, lag, perspektiv, valgtId]);
+  }, [scenario, register, lag, perspektiv, tidssteg, fremhevEgenEtat, valgtId]);
 
   return <div ref={beholder} className="h-full w-full" role="application" aria-label="Kart over Ringerike" />;
 }

@@ -27,6 +27,9 @@ const ID = {
   h1Front1t: "49a828eb-5304-4346-9729-092bf996ac71",
   h1Front3t: "82c7e7d4-4aa3-4efd-9a19-fcc52393f9e0",
   h1Område: "afc19197-928e-49d0-8e01-e26b8982b28d",
+  h1OmrådeFram1t: "d845da95-3145-40d2-9963-356295d9d182",
+  h1InnsatsFram1t: "17978109-ffa3-41a5-8009-c4c44376055e",
+  h2InnsatsFram1t: "c579da22-5ec4-417b-b1b5-3e0dee3540f0",
   h1OmrådeFram: "c87e74d5-b7bd-4b15-9a72-266ad684678b",
   h1Innsats: "e73b7edd-7ad7-4ac2-b567-7862508deeec",
   h1InnsatsFram: "00ec028e-9f61-45da-b26c-976d266e8453",
@@ -317,7 +320,7 @@ const lokaleReferansesystemer: LokaltReferansesystem[] = [
   {
     ...felles(ID.h3Fargekode, 92, "ØVELSE. Stabsbrakka i Hvalsmoen leir."),
     hendelseId: ID.h3,
-    navn: "Fargekode stabsbrakka Hvalsmoen leir",
+    navn: "Fargekode Stabsbrakka Hvalsmoen",
     typeReferansesystem: "fargekodeBygg",
     fargekodeBygg: byggsider(10.3012, 60.1897, 0.0005, 0.00018),
   },
@@ -350,6 +353,20 @@ export const ringerikeScenario: Scenario = {
       beskrivelse: "Røykpåvirket område. Befolkningen bes holde vinduer lukket.",
       scenario: [
         {
+          ...felles(ID.h1OmrådeFram1t, 100),
+          flate: flate([
+            [10.289, 60.2185],
+            [10.336, 60.2205],
+            [10.352, 60.2],
+            [10.345, 60.184],
+            [10.31, 60.182],
+            [10.293, 60.186],
+            [10.2835, 60.203],
+          ]),
+          beskrivelse: "Forventet røykpåvirkning om én time. Røyken når Eggemoen næringspark og Viul.",
+          estimertTidspunkt: t(NÅ + 60),
+        },
+        {
           ...felles(ID.h1OmrådeFram, 100),
           flate: flate([
             [10.288, 60.219],
@@ -360,7 +377,7 @@ export const ringerikeScenario: Scenario = {
             [10.292, 60.178],
             [10.282, 60.2],
           ]),
-          beskrivelse: "Forventet røykpåvirkning om tre timer med vind fra nordvest.",
+          beskrivelse: "Forventet røykpåvirkning om tre timer med vind fra nordvest. Røyk kan drive mot Hønefoss.",
           estimertTidspunkt: t(NÅ + 180),
         },
       ],
@@ -395,6 +412,19 @@ export const ringerikeScenario: Scenario = {
       beskrivelse: "Innsatsområde skogbrann. Kun innsatspersonell.",
       scenario: [
         {
+          ...felles(ID.h1InnsatsFram1t, 100),
+          flate: flate([
+            [10.297, 60.213],
+            [10.328, 60.214],
+            [10.333, 60.1995],
+            [10.3215, 60.1945],
+            [10.2995, 60.1955],
+            [10.296, 60.199],
+          ]),
+          beskrivelse: "Forventet innsatsområde om én time. Mannskaper flyttes sørover bak begrensningslinjen.",
+          estimertTidspunkt: t(NÅ + 60),
+        },
+        {
           ...felles(ID.h1InnsatsFram, 100),
           flate: flate([
             [10.296, 60.2135],
@@ -421,7 +451,21 @@ export const ringerikeScenario: Scenario = {
         [10.3105, 60.1795],
       ]),
       beskrivelse: "Innsatsområde avsporing, inkludert søksområdet.",
-      scenario: [],
+      scenario: [
+        {
+          ...felles(ID.h2InnsatsFram1t, 115),
+          flate: flate([
+            [10.309, 60.1765],
+            [10.3185, 60.1768],
+            [10.3275, 60.181],
+            [10.3285, 60.187],
+            [10.318, 60.1875],
+            [10.3095, 60.1805],
+          ]),
+          beskrivelse: "Utvidet søksområde nordover langs Randselva om én time dersom savnet passasjer ikke er funnet.",
+          estimertTidspunkt: t(NÅ + 60),
+        },
+      ],
     },
     {
       ...felles(ID.h3Innsats, 92, "ØVELSE"),

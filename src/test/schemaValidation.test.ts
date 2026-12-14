@@ -3,6 +3,7 @@ import { KODELISTER } from "@/data/codelists";
 import { ringerikeScenario } from "@/data/ringerikeScenario";
 import type {
   AnnenHendelse,
+  Hendelse,
   FramskrevetSkadested,
   LokaltReferansesystem,
   Observasjon,
@@ -20,7 +21,7 @@ import {
 } from "@/utils/schemaValidation";
 
 const regler = (feil: { regel: string }[]) => feil.map((f) => f.regel);
-const finnHendelse = (navn: string) => {
+const finnHendelse = (navn: string): Hendelse => {
   const hendelse = ringerikeScenario.hendelser.find((h) => h.betegnelse?.includes(navn));
   if (!hendelse) throw new Error(`Fant ikke hendelse ${navn}`);
   return hendelse;
@@ -132,5 +133,32 @@ describe("restriksjoner", () => {
       expect(regler(validerFramskrevetSkadested(ugyldig))).toContain("FramskrevetSkadested.typeSkadested");
     }
     expect(validerFramskrevetSkadested(front)).toEqual([]);
+  });
+});
+
+describe("sanntidsutledning fra aktørperspektiv", () => {
+  it("utleder /prioritet og /kompleksitet på nytt når en etat endrer sin vurdering", async () => {
+    const { medAktørPerspektiv, aktørerSomStyrerPrioritet } = await import("@/utils/schemaValidation");
+    let øvelse = finnHendelse("PLIVO");
+    expect(øvelse.prioritet).toBe("høy");
+    expect(aktørerSomStyrerPrioritet(øvelse.aktørPerspektiv)).toEqual(["politi"]);
+
+    øvelse = medAktørPerspektiv(øvelse, "politi", { prioritet: "lav" });
+    expect(øvelse.prioritet).toBe("middels");
+    expect(aktørerSomStyrerPrioritet(øvelse.aktørPerspektiv)).toEqual(["helse"]);
+
+    øvelse = medAktørPerspektiv(øvelse, "politi", { kompleksitet: "rutine" });
+    øvelse = medAktørPerspektiv(øvelse, "helse", { kompleksitet: "rutine" });
+    expect(øvelse.kompleksitet).toBe("rutine");
+    expect(validerHendelse(øvelse)).toEqual([]);
+  });
+
+  it("legger til et aktørperspektiv for en etat som ikke har vurdert hendelsen", async () => {
+    const { medAktørPerspektiv } = await import("@/utils/schemaValidation");
+    const øvelse = finnHendelse("PLIVO");
+    expect(øvelse.aktørPerspektiv.some((p) => p.aktør === "HRS")).toBe(false);
+    const endret = medAktørPerspektiv(øvelse, "HRS", { kompleksitet: "komplisert" });
+    expect(endret.aktørPerspektiv.at(-1)).toEqual({ aktør: "HRS", prioritet: "ikkeSatt", kompleksitet: "komplisert" });
+    expect(endret.prioritet).toBe("høy");
   });
 });

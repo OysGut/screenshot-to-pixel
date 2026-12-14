@@ -1,4 +1,5 @@
 import { Radar } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { SCENARIOTID } from "@/data/ringerikeScenario";
 import { AKTØRFARGE, PERSPEKTIVER, formaterTid, type Perspektiv } from "@/lib/situasjonsbilde";
 import { fargevariabel } from "./Merker";
@@ -6,10 +7,13 @@ import { fargevariabel } from "./Merker";
 interface ToppfeltProps {
   perspektiv: Perspektiv;
   onPerspektiv: (perspektiv: Perspektiv) => void;
+  fremhevEgenEtat: boolean;
+  onFremhevEgenEtat: (på: boolean) => void;
   øvelse: string | null;
 }
 
-export function Toppfelt({ perspektiv, onPerspektiv, øvelse }: ToppfeltProps) {
+export function Toppfelt({ perspektiv, onPerspektiv, fremhevEgenEtat, onFremhevEgenEtat, øvelse }: ToppfeltProps) {
+  const etatValgt = perspektiv !== "felles";
   return (
     <header className="shrink-0">
       {øvelse && (
@@ -36,6 +40,19 @@ export function Toppfelt({ perspektiv, onPerspektiv, øvelse }: ToppfeltProps) {
         </div>
 
         <div className="ml-auto flex items-center gap-2">
+          <label
+            htmlFor="fremhev-egen-etat"
+            title={etatValgt ? undefined : "Velg en etat for å fremheve den i kartet"}
+            className={`mr-3 flex items-center gap-2 text-xs font-medium ${etatValgt ? "text-foreground" : "text-muted-foreground"}`}
+          >
+            <Switch
+              id="fremhev-egen-etat"
+              checked={etatValgt && fremhevEgenEtat}
+              disabled={!etatValgt}
+              onCheckedChange={onFremhevEgenEtat}
+            />
+            Fremhev egen etat i kartet
+          </label>
           <span id="perspektiv-etikett" className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Aktørperspektiv
           </span>

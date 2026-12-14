@@ -20,8 +20,11 @@ import {
   etikett,
   type Kodeliste,
 } from "@/data/codelists";
+import { SCENARIOTID } from "@/data/ringerikeScenario";
+import { tidsetikett, timerFram } from "@/lib/tidslinje";
 import type {
   Aktør,
+  FargekodeBygg,
   Hendelse,
   Hovedaktør,
   Kompleksitet,
@@ -106,6 +109,22 @@ export const TILGJENGELIGHETSFARGE: Record<TilgjengelighetOps, string> = {
   delvisTilgjengelig: "--tilgj-delvis",
   ledig: "--tilgj-ledig",
   ikkeSatt: "--tilgj-ikke-satt",
+};
+
+export const BYGGFARGE: Record<FargekodeBygg, { farge: string; kant: string }> = {
+  hvit: { farge: "--bygg-hvit", kant: "--bygg-sort" },
+  sort: { farge: "--bygg-sort", kant: "--bygg-hvit" },
+  grønn: { farge: "--sone-gronn", kant: "--bygg-sort" },
+  rød: { farge: "--sone-rod", kant: "--bygg-sort" },
+};
+
+/** Hvem vurderingen som vises tilhører: de utledede verdiene i felles bilde, ellers valgt etats egne. */
+export const VURDERINGSNAVN: Record<Perspektiv, string> = {
+  felles: "Utledet",
+  politi: "Politiets vurdering",
+  brann: "Branns vurdering",
+  helse: "Helses vurdering",
+  HRS: "HRS' vurdering",
 };
 
 /* ───────────── Hendelser sett fra et aktørperspektiv ───────────── */
@@ -193,6 +212,7 @@ export function byggRegister(s: Scenario): Register {
   const register = new Map<string, Oppføring>();
   const leggTil = (oppføring: Oppføring) => register.set(oppføring.id, oppføring);
   const medUndertittel = (tekst: string | undefined) => (tekst ? { undertittel: tekst } : {});
+  const tid = (estimertTidspunkt: string | undefined) => tidsetikett(timerFram(estimertTidspunkt, SCENARIOTID));
 
   for (const h of s.hendelser) {
     const type = hendelsestype(h);
@@ -236,7 +256,7 @@ export function byggRegister(s: Scenario): Register {
       leggTil({
         id: f.identifikasjon.lokalId,
         klasse: "FramskrevetHendelsesområde",
-        tittel: "Framskrevet hendelsesområde",
+        tittel: `Framskrevet hendelsesområde ${tid(f.estimertTidspunkt)}`,
         ...medUndertittel(f.beskrivelse),
         data: f,
         hendelseId: o.hendelseId,
@@ -261,7 +281,7 @@ export function byggRegister(s: Scenario): Register {
       leggTil({
         id: f.identifikasjon.lokalId,
         klasse: "FramskrevetInnsatsområde",
-        tittel: "Framskrevet innsatsområde",
+        tittel: `Framskrevet innsatsområde ${tid(f.estimertTidspunkt)}`,
         ...medUndertittel(f.beskrivelse),
         data: f,
         hendelseId: o.hendelseId,
@@ -288,7 +308,7 @@ export function byggRegister(s: Scenario): Register {
       leggTil({
         id: f.identifikasjon.lokalId,
         klasse: "FramskrevetSkadested",
-        tittel: `Framskrevet ${framskrevetType.toLowerCase()}`,
+        tittel: `Framskrevet ${framskrevetType.toLowerCase()} ${tid(f.estimertTidspunkt)}`,
         ...medUndertittel(f.beskrivelse),
         data: f,
         hendelseId: sk.hendelseId,

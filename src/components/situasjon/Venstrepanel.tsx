@@ -1,4 +1,4 @@
-import { CheckCircle2, Layers, TriangleAlert } from "lucide-react";
+import { CheckCircle2, Grid3x3, Layers, TriangleAlert } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { TILGJENGELIGHET_OPS, etikett } from "@/data/codelists";
 import {
@@ -74,7 +74,7 @@ export function Venstrepanel({
             </span>
             <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
               {hendelse.øvelse && <Øvelsesmerke />}
-              <Vurderingsmerker vurdering={vurdering} aktør={perspektivnavn} />
+              <Vurderingsmerker vurdering={vurdering} perspektiv={perspektiv} aktør={perspektivnavn} />
             </span>
           </span>
         </button>
@@ -158,6 +158,43 @@ export function Venstrepanel({
             />
           </li>
         ))}
+      </ul>
+
+      <h2 className="flex items-center gap-2 px-4 pb-2 pt-5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <Grid3x3 className="size-3.5" aria-hidden />
+        Lokale referansesystemer
+      </h2>
+      <ul className="mx-3 divide-y divide-border rounded-sm border border-border">
+        {scenario.lokaleReferansesystemer.map((system) => {
+          const id = system.identifikasjon.lokalId;
+          const hendelse = scenario.hendelser.find((h) => h.identifikasjon.lokalId === system.hendelseId);
+          const innhold =
+            system.typeReferansesystem === "rutenett"
+              ? `${system.referanseruter.length} ruter ${system.referanseruter[0]?.referanse ?? ""}–${system.referanseruter.at(-1)?.referanse ?? ""}`
+              : `${system.fargekodeBygg.length} sider`;
+          return (
+            <li key={id}>
+              <button
+                type="button"
+                onClick={() => onFokus(id)}
+                className={`block w-full px-3 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+                  id === valgtId ? "bg-accent" : "bg-card hover:bg-secondary"
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-foreground">{system.navn}</span>
+                  {hendelse?.øvelse && <Øvelsesmerke />}
+                  {system.hendelseId === aktivHendelseId && (
+                    <span className="rounded-sm bg-primary px-1 text-[10px] font-bold text-primary-foreground">AKTIV</span>
+                  )}
+                </span>
+                <span className="mt-0.5 block font-mono text-[11px] text-muted-foreground">
+                  typeReferansesystem: <span className="text-json-tekst">{system.typeReferansesystem}</span> – {innhold}
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
 
       <div className="mt-auto px-3 pb-3 pt-4">

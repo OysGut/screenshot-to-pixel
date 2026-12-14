@@ -159,6 +159,10 @@
   --kart-hendelsesomrade: oklch(0.55 0.2 295);
   --kart-innsatsomrade: oklch(0.6 0.2 255);
   --kart-brann: oklch(0.64 0.24 35);
+  --kart-brannfront: oklch(0.72 0.22 50);
+  --kart-prognose-1t: oklch(0.86 0.18 88);
+  --kart-prognose-3t: oklch(0.8 0.15 62);
+  --kart-kontur: oklch(0.2 0.02 60);
   --kart-brent: oklch(0.3 0.02 60);
   --kart-framskriving: oklch(0.58 0.26 350);
   --kart-vann: oklch(0.6 0.19 245);
@@ -272,7 +276,23 @@
 }
 
 .gh-dempet {
-  opacity: 0.32;
+  opacity: 0.35;
+}
+
+.gh-egen > :first-child {
+  box-shadow: 0 0 0 2px oklch(0.99 0 0), 0 0 0 4px var(--varsel-svart), 0 3px 10px oklch(0 0 0 / 55%);
+}
+
+.gh-merke.gh-tid {
+  background: var(--varsel-svart);
+  border-color: var(--t, oklch(1 0 0 / 35%));
+  border-width: 2px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.leaflet-bottom {
+  bottom: 68px;
 }
 
 .gh-valgt > :first-child {

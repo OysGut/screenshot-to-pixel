@@ -1,10 +1,12 @@
 import type * as GeoJSON from "geojson";
 import { useState, type ReactNode } from "react";
-import { Check, Copy, MousePointerClick, PanelRightClose } from "lucide-react";
+import { Check, Copy, Info, MousePointerClick, PanelRightClose, TriangleAlert } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { finnKodeverdi } from "@/data/codelists";
+import { FARGEKODE_BYGG, HOVEDAKTØR, KOMPLEKSITET, PRIORITET_HENDELSE, etikett, finnKodeverdi } from "@/data/codelists";
 import {
   AKTØRFARGE,
+  BYGGFARGE,
+  PRIORITETSFARGE,
   alleKoordinater,
   formaterTid,
   kodelisteFor,
@@ -13,7 +15,13 @@ import {
   type Perspektiv,
   type Register,
 } from "@/lib/situasjonsbilde";
-import type { Aktør } from "@/types/geografiskeHendelser";
+import { RESTRIKSJON_FRAMSKREVET_SKADESTED } from "@/lib/tidslinje";
+import type { Aktør, FargekodeBygg, Hendelse, Hovedaktør, LokaltReferansesystem } from "@/types/geografiskeHendelser";
+import {
+  aktørerSomStyrerKompleksitet,
+  aktørerSomStyrerPrioritet,
+  type Perspektivendring,
+} from "@/utils/schemaValidation";
 import { fargevariabel } from "./Merker";
 
 const FELLES_NØKLER = [
@@ -56,10 +64,11 @@ interface PanelProps {
   register: Register;
   perspektiv: Perspektiv;
   onVelg: (id: string) => void;
+  onAktørPerspektiv: (hendelseId: string, aktør: Hovedaktør, endring: Perspektivendring) => void;
   onLukk: () => void;
 }
 
-export function Inspeksjonspanel({ oppføring, register, perspektiv, onVelg, onLukk }: PanelProps) {
+export function Inspeksjonspanel({ oppføring, register, perspektiv, onVelg, onAktørPerspektiv, onLukk }: PanelProps) {
   return (
     <aside className="flex w-[380px] shrink-0 flex-col border-l border-border bg-panel" aria-label="Inspeksjon av valgt objekt">
       <div className="flex items-start gap-3 border-b border-border px-4 py-3">
@@ -95,7 +104,13 @@ export function Inspeksjonspanel({ oppføring, register, perspektiv, onVelg, onL
             </TabsTrigger>
           </TabsList>
           <TabsContent value="detaljer" className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-3">
-            <Detaljer oppføring={oppføring} register={register} perspektiv={perspektiv} onVelg={onVelg} />
+            <Detaljer
+              oppføring={oppføring}
+              register={register}
+              perspektiv={perspektiv}
+              onVelg={onVelg}
+              onAktørPerspektiv={onAktørPerspektiv}
+            />
           </TabsContent>
           <TabsContent value="json" className="flex min-h-0 flex-1 flex-col px-4 pb-4 pt-3">
             <Røntgenvisning key={oppføring.id} oppføring={oppføring} />
@@ -144,10 +159,17 @@ function Kodevisning({ klasse, nøkkel, kode }: { klasse: string; nøkkel: strin
   const verdi = liste ? finnKodeverdi(liste, kode) : undefined;
   if (!liste || !verdi) return <span>{kode}</span>;
   const aktørfarge = liste.navn === "Aktør" || liste.navn === "Hovedaktør" ? AKTØRFARGE[kode as Aktør] : undefined;
+  const byggfarge = liste.navn === "FargekodeBygg" ? BYGGFARGE[kode as FargekodeBygg] : undefined;
   return (
     <div>
       <p className="flex flex-wrap items-center gap-x-2">
         {aktørfarge && <span style={fargevariabel(aktørfarge)} className="size-2.5 rounded-full bg-(--f)" />}
+        {byggfarge && (
+          <span
+            style={{ background: `var(${byggfarge.farge})`, borderColor: `var(${byggfarge.kant})` }}
+            className="h-2.5 w-5 rounded-[1px] border-2"
+          />
+        )}
         <span className="font-semibold">{verdi.etikett}</span>
         <code className="rounded-sm bg-secondary px-1 font-mono text-[11px] text-json-tekst">{verdi.kode}</code>
       </p>
@@ -179,16 +201,22 @@ function Detaljer({
   register,
   perspektiv,
   onVelg,
+  onAktørPerspektiv,
 }: {
   oppføring: Oppføring;
   register: Register;
   perspektiv: Perspektiv;
   onVelg: (id: string) => void;
+  onAktørPerspektiv: (hendelseId: string, aktør: Hovedaktør, endring: Perspektivendring) => void;
 }) {
   const data = oppføring.data as Post;
   const klasse = oppføring.klasse;
-  const utledede = UTLEDET[HENDELSESKLASSER.includes(klasse) ? "Hendelse" : klasse] ?? [];
-  const egne = Object.entries(data).filter(([nøkkel]) => !FELLES_NØKLER.includes(nøkkel) && !erRelasjon(nøkkel));
+  const erHendelse = HENDELSESKLASSER.includes(klasse);
+  const utledede = UTLEDET[erHendelse ? "Hendelse" : klasse] ?? [];
+  const egne = Object.entries(data).filter(
+    ([nøkkel]) =>
+      !FELLES_NØKLER.includes(nøkkel) && !erRelasjon(nøkkel) && !(erHendelse && nøkkel === "aktørPerspektiv"),
+  );
   const relasjoner = Object.entries(data).filter(([nøkkel]) => erRelasjon(nøkkel));
   const innkommende = referertAv(register, oppføring.id);
   const grupper = new Map<string, Oppføring[]>();
@@ -210,33 +238,22 @@ function Detaljer({
     if (erGeometri(innhold)) return <span className="font-mono text-xs">{geometritekst(innhold)}</span>;
     if (erTidspunkt(innhold)) return formaterTid(innhold);
     if (typeof innhold === "string") {
-      return kodelisteFor(klasse, nøkkel) ? <Kodevisning klasse={klasse} nøkkel={nøkkel} kode={innhold} /> : innhold;
+      if (!kodelisteFor(klasse, nøkkel)) return innhold;
+      return (
+        <>
+          <Kodevisning klasse={klasse} nøkkel={nøkkel} kode={innhold} />
+          {nøkkel === "opphavsaktør" && (
+            <p className="mt-1 rounded-sm border border-border bg-card px-2 py-1 text-[11px] leading-snug text-muted-foreground">
+              Opphavsaktør kan bare være en <code className="font-mono text-foreground">Hovedaktør</code> (4 verdier), i
+              motsetning til den utvidede kodelisten <code className="font-mono text-foreground">Aktør</code> med 10
+              verdier.
+            </p>
+          )}
+        </>
+      );
     }
     if (Array.isArray(innhold)) {
       if (innhold.length === 0) return <span className="text-muted-foreground">Ingen</span>;
-      if (nøkkel === "aktørPerspektiv") {
-        return (
-          <ul className="space-y-2">
-            {innhold.filter(erPost).map((rad) => {
-              const aktør = String(rad["aktør"]);
-              return (
-                <li
-                  key={aktør}
-                  className={`rounded-sm border px-2 py-1.5 ${aktør === perspektiv ? "border-primary bg-secondary" : "border-border"}`}
-                >
-                  <Kodevisning klasse={klasse} nøkkel="opphavsaktør" kode={aktør} />
-                  <div className="mt-1.5 space-y-1.5 border-t border-border pt-1.5">
-                    <Kodevisning klasse={klasse} nøkkel="prioritet" kode={String(rad["prioritet"])} />
-                    {typeof rad["kompleksitet"] === "string" && (
-                      <Kodevisning klasse={klasse} nøkkel="kompleksitet" kode={rad["kompleksitet"]} />
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        );
-      }
       if (nøkkel === "referanseruter") {
         return (
           <p className="flex flex-wrap gap-1">
@@ -286,6 +303,16 @@ function Detaljer({
 
   return (
     <div>
+      {erHendelse && (
+        <AktørPerspektivMatrise
+          hendelse={oppføring.data as Hendelse}
+          perspektiv={perspektiv}
+          onEndre={(aktør, endring) => onAktørPerspektiv(oppføring.id, aktør, endring)}
+        />
+      )}
+      {klasse === "FramskrevetSkadested" && <Merknad>{RESTRIKSJON_FRAMSKREVET_SKADESTED}</Merknad>}
+      {klasse === "LokaltReferansesystem" && <Referansesystemtillegg system={oppføring.data as LokaltReferansesystem} />}
+
       <Seksjon tittel="Egenskaper">
         {egne.map(([nøkkel, innhold]) => (
           <Rad key={nøkkel} navn={nøkkel} utledet={utledede.includes(nøkkel)}>
@@ -359,6 +386,190 @@ function Detaljer({
         </p>
       )}
     </div>
+  );
+}
+
+/* ───────────── Tillegg for enkelte klasser ───────────── */
+
+function Merknad({ children, fagmerknad }: { children: ReactNode; fagmerknad?: boolean }) {
+  const Ikon = fagmerknad ? TriangleAlert : Info;
+  return (
+    <p
+      className={`mb-4 flex gap-2 rounded-sm border px-3 py-2 text-xs leading-relaxed ${
+        fagmerknad ? "border-varsel bg-varsel/10 text-foreground" : "border-border bg-card text-muted-foreground"
+      }`}
+    >
+      <Ikon className={`mt-0.5 size-3.5 shrink-0 ${fagmerknad ? "text-varsel" : ""}`} aria-hidden />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+const navneliste = (aktører: readonly Hovedaktør[]) =>
+  new Intl.ListFormat("nb-NO", { type: "conjunction" }).format(aktører.map((a) => etikett(HOVEDAKTØR, a)));
+
+function AktørPerspektivMatrise({
+  hendelse,
+  perspektiv,
+  onEndre,
+}: {
+  hendelse: Hendelse;
+  perspektiv: Perspektiv;
+  onEndre: (aktør: Hovedaktør, endring: Perspektivendring) => void;
+}) {
+  const styrerPrioritet = aktørerSomStyrerPrioritet(hendelse.aktørPerspektiv);
+  const styrerKompleksitet = aktørerSomStyrerKompleksitet(hendelse.aktørPerspektiv);
+  const felt =
+    "w-full rounded-sm border border-input bg-background px-1.5 py-1 text-xs text-foreground focus-visible:outline-2 focus-visible:outline-ring";
+
+  return (
+    <section className="mb-5" aria-label="AktørPerspektiv">
+      <div
+        data-testid="utledet-status"
+        style={fargevariabel(PRIORITETSFARGE[hendelse.prioritet])}
+        className="rounded-sm border border-border border-l-4 border-l-(--f) bg-card px-3 py-2.5"
+      >
+        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Utledet status</h3>
+        <dl className="mt-1.5 space-y-1.5">
+          <div>
+            <dt className="inline font-mono text-xs font-semibold text-primary">/prioritet </dt>
+            <dd className="inline text-sm font-semibold text-foreground">{etikett(PRIORITET_HENDELSE, hendelse.prioritet)}</dd>
+            <dd className="text-xs text-muted-foreground">
+              {styrerPrioritet.length > 0
+                ? `Styres av ${navneliste(styrerPrioritet)}, som har satt høyeste prioritet.`
+                : "Ingen etat har satt prioritet."}
+            </dd>
+          </div>
+          <div>
+            <dt className="inline font-mono text-xs font-semibold text-primary">/kompleksitet </dt>
+            <dd className="inline text-sm font-semibold text-foreground">{etikett(KOMPLEKSITET, hendelse.kompleksitet)}</dd>
+            <dd className="text-xs text-muted-foreground">
+              {styrerKompleksitet.length > 0
+                ? `Styres av ${navneliste(styrerKompleksitet)}, som har satt høyeste kompleksitet.`
+                : "Ingen etat har satt kompleksitet."}
+            </dd>
+          </div>
+        </dl>
+      </div>
+
+      <table className="mt-2 w-full border-collapse text-left">
+        <caption className="pb-1 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <span className="font-mono normal-case tracking-normal">aktørPerspektiv</span> · endre for å se utledningen
+        </caption>
+        <thead>
+          <tr className="font-mono text-[11px] text-muted-foreground">
+            <th scope="col" className="w-[76px] py-1 font-normal">aktør</th>
+            <th scope="col" className="px-1 py-1 font-normal">prioritet</th>
+            <th scope="col" className="py-1 font-normal">kompleksitet</th>
+          </tr>
+        </thead>
+        <tbody>
+          {HOVEDAKTØR.verdier.map(({ kode, etikett: navn }) => {
+            const rad = hendelse.aktørPerspektiv.find((p) => p.aktør === kode);
+            return (
+              <tr key={kode} className={`border-t border-border ${kode === perspektiv ? "bg-secondary" : ""}`}>
+                <th scope="row" className="py-1.5 pl-1 text-xs font-semibold text-foreground">
+                  <span className="flex items-center gap-1.5">
+                    <span style={fargevariabel(AKTØRFARGE[kode])} className="size-2.5 shrink-0 rounded-full bg-(--f)" />
+                    {navn}
+                  </span>
+                </th>
+                <td className="px-1 py-1.5">
+                  <select
+                    aria-label={`prioritet for ${navn}`}
+                    className={felt}
+                    value={rad?.prioritet ?? ""}
+                    onChange={(e) => onEndre(kode, { prioritet: e.target.value as Hendelse["prioritet"] })}
+                  >
+                    {!rad && (
+                      <option value="" disabled>
+                        Ikke vurdert
+                      </option>
+                    )}
+                    {PRIORITET_HENDELSE.verdier.map((verdi) => (
+                      <option key={verdi.kode} value={verdi.kode}>
+                        {verdi.kode}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td className="py-1.5 pr-1">
+                  <select
+                    aria-label={`kompleksitet for ${navn}`}
+                    className={felt}
+                    value={rad?.kompleksitet ?? ""}
+                    onChange={(e) => onEndre(kode, { kompleksitet: e.target.value as Hendelse["kompleksitet"] })}
+                  >
+                    {!rad?.kompleksitet && (
+                      <option value="" disabled>
+                        {rad ? "Ikke angitt" : "Ikke vurdert"}
+                      </option>
+                    )}
+                    {KOMPLEKSITET.verdier.map((verdi) => (
+                      <option key={verdi.kode} value={verdi.kode}>
+                        {verdi.kode}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+function Referansesystemtillegg({ system }: { system: LokaltReferansesystem }) {
+  const side = (kode: FargekodeBygg) => `var(${BYGGFARGE[kode].farge})`;
+  return (
+    <>
+      <Merknad>
+        Restriksjon i skjemaet: Akkurat én av <code className="font-mono text-foreground">rutenett</code> eller{" "}
+        <code className="font-mono text-foreground">fargekodeBygg</code> per instans. Denne instansen er{" "}
+        <code className="font-mono text-json-tekst">{system.typeReferansesystem}</code>.
+      </Merknad>
+      {system.typeReferansesystem === "fargekodeBygg" && (
+        <>
+          <div className="mb-4 flex items-center gap-4 rounded-sm border border-border bg-card px-3 py-3">
+            <div
+              aria-hidden
+              style={{
+                borderTopColor: side("sort"),
+                borderBottomColor: side("hvit"),
+                borderLeftColor: side("grønn"),
+                borderRightColor: side("rød"),
+              }}
+              className="grid h-16 w-24 shrink-0 place-items-center border-[6px] bg-secondary text-[10px] font-semibold uppercase tracking-wider text-muted-foreground outline outline-1 outline-border"
+            >
+              Bygg
+            </div>
+            <ul className="space-y-1 text-xs text-foreground">
+              {FARGEKODE_BYGG.verdier.map((verdi) => (
+                <li key={verdi.kode} className="flex items-center gap-2">
+                  <span
+                    style={{
+                      background: `var(${BYGGFARGE[verdi.kode].farge})`,
+                      borderColor: `var(${BYGGFARGE[verdi.kode].kant})`,
+                    }}
+                    className="h-2.5 w-5 shrink-0 rounded-[1px] border-2"
+                  />
+                  <span>
+                    <span className="font-semibold">{verdi.etikett}</span> = {verdi.definisjon.replace(".", "")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <Merknad fagmerknad>
+            Skjema-merknad (utkast): I UML-modellen har både datatypen og kodelisten fått navnet{" "}
+            <code className="font-mono">FargekodeBygg</code>. I prototypen er datatypen skilt ut som{" "}
+            <code className="font-mono">FargekodeByggSide</code> for å unngå navnekollisjon.
+          </Merknad>
+        </>
+      )}
+    </>
   );
 }
 

@@ -1,11 +1,12 @@
-import { Suspense, lazy, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { ClientOnly, createFileRoute } from "@tanstack/react-router";
 import { PanelRightOpen } from "lucide-react";
 
 import { Inspeksjonspanel } from "@/components/situasjon/Inspeksjonspanel";
+import { Tidslinje } from "@/components/situasjon/Tidslinje";
 import { Toppfelt } from "@/components/situasjon/Toppfelt";
 import { Venstrepanel } from "@/components/situasjon/Venstrepanel";
-import { ringerikeScenario } from "@/data/ringerikeScenario";
+import { SCENARIOTID, ringerikeScenario } from "@/data/ringerikeScenario";
 import {
   ALLE_LAG_PÅ,
   BAKGRUNNSKART,
@@ -14,7 +15,15 @@ import {
   type Lagvalg,
   type Perspektiv,
 } from "@/lib/situasjonsbilde";
-import { validerScenario } from "@/utils/schemaValidation";
+import {
+  AVSPILLINGSINTERVALL_MS,
+  framskrivningssynlighet,
+  nesteAvspillingssteg,
+  timerFram,
+  type Tidssteg,
+} from "@/lib/tidslinje";
+import type { Hovedaktør } from "@/types/geografiskeHendelser";
+import { medAktørPerspektiv, validerScenario, type Perspektivendring } from "@/utils/schemaValidation";
 
 const Kart = lazy(() => import("@/components/situasjon/Kart"));
 
@@ -45,7 +54,7 @@ const Kartlaster = () => (
 );
 
 function Situasjonsbilde() {
-  const scenario = ringerikeScenario;
+  const [scenario, setScenario] = useState(ringerikeScenario);
   const register = useMemo(() => byggRegister(scenario), [scenario]);
   const antallAvvik = useMemo(() => validerScenario(scenario).length, [scenario]);
 
@@ -56,6 +65,36 @@ function Situasjonsbilde() {
   const [aktivHendelseId, setAktivHendelseId] = useState<string | null>(null);
   const [fokus, setFokus] = useState<{ id: string; n: number } | null>(null);
   const [panelÅpent, setPanelÅpent] = useState(true);
+  const [tidssteg, setTidssteg] = useState<Tidssteg>("nå");
+  const [spiller, setSpiller] = useState(false);
+  const [fremhevEgenEtat, setFremhevEgenEtat] = useState(true);
+
+  useEffect(() => {
+    if (!spiller) return;
+    const tidtaker = window.setInterval(() => setTidssteg(nesteAvspillingssteg), AVSPILLINGSINTERVALL_MS);
+    return () => window.clearInterval(tidtaker);
+  }, [spiller]);
+
+  const spill = (på: boolean) => {
+    if (på) {
+      setLag((forrige) => ({ ...forrige, framskrivning: true }));
+      setTidssteg((forrige) => (forrige === "alle" ? "nå" : forrige));
+    }
+    setSpiller(på);
+  };
+
+  const velgTidssteg = (steg: Tidssteg) => {
+    setSpiller(false);
+    setTidssteg(steg);
+  };
+
+  const endreAktørPerspektiv = (hendelseId: string, aktør: Hovedaktør, endring: Perspektivendring) =>
+    setScenario((forrige) => ({
+      ...forrige,
+      hendelser: forrige.hendelser.map((h) =>
+        h.identifikasjon.lokalId === hendelseId ? medAktørPerspektiv(h, aktør, endring) : h,
+      ),
+    }));
 
   const erHendelse = (id: string) => scenario.hendelser.some((h) => h.identifikasjon.lokalId === id);
 
@@ -70,6 +109,13 @@ function Situasjonsbilde() {
   };
 
   const velgOgFokuser = (id: string) => {
+    const kartlag = register.get(id)?.lag;
+    if (kartlag) setLag((forrige) => (forrige[kartlag] ? forrige : { ...forrige, [kartlag]: true }));
+    const oppføring = register.get(id);
+    if (oppføring?.klasse.startsWith("Framskrevet")) {
+      const estimert = (oppføring.data as { estimertTidspunkt?: string }).estimertTidspunkt;
+      if (framskrivningssynlighet(timerFram(estimert, SCENARIOTID), tidssteg) === "skjult") velgTidssteg("alle");
+    }
     velg(id);
     setFokus((forrige) => ({ id, n: (forrige?.n ?? 0) + 1 }));
   };
@@ -79,7 +125,13 @@ function Situasjonsbilde() {
 
   return (
     <div className="flex h-screen min-w-[1100px] flex-col overflow-hidden bg-background text-foreground">
-      <Toppfelt perspektiv={perspektiv} onPerspektiv={setPerspektiv} øvelse={øvelse} />
+      <Toppfelt
+        perspektiv={perspektiv}
+        onPerspektiv={setPerspektiv}
+        fremhevEgenEtat={fremhevEgenEtat}
+        onFremhevEgenEtat={setFremhevEgenEtat}
+        øvelse={øvelse}
+      />
       <div className="flex min-h-0 flex-1">
         <Venstrepanel
           scenario={scenario}
@@ -101,6 +153,8 @@ function Situasjonsbilde() {
                 lag={lag}
                 perspektiv={perspektiv}
                 bakgrunn={bakgrunn}
+                tidssteg={tidssteg}
+                fremhevEgenEtat={fremhevEgenEtat}
                 valgtId={valgtId}
                 fokus={fokus}
                 onVelg={velg}
@@ -131,6 +185,14 @@ function Situasjonsbilde() {
             ))}
           </div>
 
+          <Tidslinje
+            tidssteg={tidssteg}
+            spiller={spiller}
+            framskrivningPå={lag.framskrivning}
+            onTidssteg={velgTidssteg}
+            onSpill={spill}
+          />
+
           {!panelÅpent && (
             <button
               type="button"
@@ -149,6 +211,7 @@ function Situasjonsbilde() {
             register={register}
             perspektiv={perspektiv}
             onVelg={velgOgFokuser}
+            onAktørPerspektiv={endreAktørPerspektiv}
             onLukk={() => setPanelÅpent(false)}
           />
         )}
