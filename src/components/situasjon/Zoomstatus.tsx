@@ -1,4 +1,6 @@
-import { Crosshair, Globe2, Layers, Network } from "lucide-react";
+import { Crosshair, Globe2, Layers, Network, Scaling } from "lucide-react";
+import { useSymbolRegistry } from "@/context/SymbolRegistryContext";
+import { MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, STANDARD_SYMBOL_SCALE } from "@/lib/symbolregister";
 import { Switch } from "@/components/ui/switch";
 import { LABEL_MODES, type LabelMode } from "@/lib/etiketter";
 import { detaljnivå, zoomstatus, type Detaljnivå } from "@/lib/generalisering";
@@ -8,6 +10,9 @@ const NIVÅIKON: Record<Detaljnivå, typeof Globe2> = {
   operativt: Network,
   taktisk: Crosshair,
 };
+
+/** Størrelsen på et ressurssymbol i kartet ved 100 %; vises som piksler ved siden av prosenten. */
+const RESSURSSYMBOL_PX = 34;
 
 interface ZoomstatusProps {
   zoom: number;
@@ -57,6 +62,8 @@ export function Etikettbryter({
 /** Statusbrikke på kartet: zoomnivå, aktivt målestokksnivå og bryteren for auto-generalisering. */
 export function Zoomstatus({ zoom, auto, onAuto, labelMode, onLabelMode }: ZoomstatusProps) {
   const Ikon = auto ? NIVÅIKON[detaljnivå(zoom)] : Layers;
+  const { symbolScale, setSymbolScale } = useSymbolRegistry();
+  const prosent = Math.round(symbolScale * 100);
   return (
     <section
       aria-label="Målestokksnivå"
@@ -81,6 +88,38 @@ export function Zoomstatus({ zoom, auto, onAuto, labelMode, onLabelMode }: Zooms
       <div className="flex items-center gap-2 border-l border-border pl-3">
         <span className="font-semibold text-muted-foreground">Etiketter:</span>
         <Etikettbryter labelMode={labelMode} onLabelMode={onLabelMode} />
+      </div>
+      <div className="flex items-center gap-2 border-l border-border pl-3">
+        <label
+          htmlFor="kart-symbolstørrelse"
+          className="flex items-center gap-1.5 font-semibold text-muted-foreground"
+        >
+          <Scaling className="size-3.5" aria-hidden />
+          Størrelse
+        </label>
+        <input
+          id="kart-symbolstørrelse"
+          type="range"
+          min={MIN_SYMBOL_SCALE * 100}
+          max={MAX_SYMBOL_SCALE * 100}
+          step={5}
+          value={prosent}
+          onChange={(hendelse) => setSymbolScale(Number(hendelse.target.value) / 100)}
+          aria-valuetext={`${prosent} %`}
+          className="gh-skyver w-28"
+        />
+        <button
+          type="button"
+          onClick={() => setSymbolScale(STANDARD_SYMBOL_SCALE)}
+          title="Klikk for å gå tilbake til 100 %"
+          aria-label={`Symbolstørrelse ${prosent} %. Tilbakestill til 100 %`}
+          className="w-[5.6rem] rounded-sm px-1 text-left font-mono font-semibold text-foreground hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {prosent} %{" "}
+          <span className="font-normal text-muted-foreground">
+            ({Math.round(RESSURSSYMBOL_PX * symbolScale)}px)
+          </span>
+        </button>
       </div>
     </section>
   );

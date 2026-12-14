@@ -136,8 +136,9 @@ function midtpunkt(geometri: GeoJSON.Geometry): L.LatLngTuple {
 const esc = (tekst: string) => tekst.replace(/[&<>"']/g, (tegn) => `&#${tegn.charCodeAt(0)};`);
 
 /** Samme symbol som i React-grensesnittet, gjengitt til HTML for en Leaflet-markør. */
+/* Pulsen følger alltid med i markøren; stilen viser den bare for valgt objekt og spotlight-treff. */
 const symbolHtml = (props: SchemaSymbolProps) =>
-  renderToStaticMarkup(createElement(SchemaSymbol, props));
+  renderToStaticMarkup(createElement(SchemaSymbol, { ...props, puls: true }));
 
 const PERSONIKON = renderToStaticMarkup(
   createElement(User, { size: 11, strokeWidth: 2.5, "aria-hidden": true }),
@@ -339,6 +340,10 @@ export default function Kart({
     beholder.current?.style.setProperty("--symbolskala", String(symbolScale));
   }, [symbolScale]);
 
+  useEffect(() => {
+    beholder.current?.classList.toggle("gh-morkt-kart", bakgrunn === "mork");
+  }, [bakgrunn]);
+
   const iSpotlight = spotlight !== null;
   useEffect(() => {
     beholder.current?.classList.toggle("gh-spot", iSpotlight);
@@ -485,6 +490,8 @@ export default function Kart({
     };
 
     const lyser = new Set(spotlight?.beslektede ?? []);
+    /* Treffene fra datamodellen pulserer i symbolets egen form. */
+    const spotpuls = new Set(spotlight?.ider ?? []);
     const treffklasse = (id: string) => (lyser.has(id) ? "gh-spot-treff" : "");
 
     /* Valgt objekt og det relasjons- og siktlinjene peker på, vises alltid som seg selv. */
@@ -522,6 +529,9 @@ export default function Kart({
       ...(stil.styrke !== undefined ? { opacity: stil.styrke } : {}),
       ...(stil.butt ? { lineCap: "butt" as const } : {}),
     });
+
+    /* Objektene som er tegnet som egne symboler, i motsetning til skjult eller i en klynge. */
+    const tegnet = new Set<string>();
 
     const koble = (lag: L.Layer, id: string, tittel: string) => {
       const teknisk = xray ? røntgenetikett(register.get(id)) : null;
@@ -587,9 +597,12 @@ export default function Kart({
         "gh-m",
         treffklasse(id),
         id === valgtId ? "gh-valgt" : "",
+        spotpuls.has(id) ? "gh-puls" : "",
+        id === spotlight?.aktivId ? "gh-puls-aktiv" : "",
         valg.dempet ? "gh-dempet" : "",
         valg.egen ? "gh-egen" : "",
       ].join(" ");
+      tegnet.add(id);
       const markør = L.marker(posisjon, {
         icon: L.divIcon({
           className: "gh-ikon",
@@ -1316,6 +1329,8 @@ export default function Kart({
       const spotfarge = farge(aktiv ? "--spot-aktiv" : "--spot");
       const erHendelse = oppføring.hendelseId === null && oppføring.lag === null;
       for (const geometri of oppføring.geometrier) {
+        /* Punktsymboler pulserer i sin egen form; ringen brukes bare når symbolet ikke er tegnet. */
+        if (geometri.type === "Point" && tegnet.has(id)) continue;
         if (geometri.type === "Point") {
           L.marker(tilLatLng(geometri.coordinates), {
             icon: L.divIcon({

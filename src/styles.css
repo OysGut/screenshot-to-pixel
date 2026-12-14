@@ -366,36 +366,82 @@
   outline-offset: 3px;
 }
 
-/* Valgt symbol: fast ring og en puls utenfor, uten å dekke selve symbolet. */
-.gh-valgt > .gh-sym::before,
-.gh-valgt > .gh-sym::after {
-  content: "";
+/* ───────────── Fokuspuls i symbolets egen form og rammefarge ───────────── */
+
+.symbol-focus-pulse {
   position: absolute;
-  inset: -9px;
-  border: 3px solid var(--primary);
-  border-radius: 9999px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  overflow: visible;
   pointer-events: none;
+  /* Et symbol med ytre kontur har rammen litt utenfor selve formen. */
+  --puls0: 1.06;
 }
 
-.gh-valgt > .gh-sym::after {
-  animation: gh-puls 1.6s ease-out infinite;
+.symbol-focus-pulse[data-kant] {
+  --puls0: 1.24;
 }
 
-@keyframes gh-puls {
+.symbol-focus-pulse > g {
+  fill: none;
+  stroke: var(--pulsfarge);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.symbol-focus-pulse > g > * {
+  vector-effect: non-scaling-stroke;
+}
+
+.symbol-focus-fast {
+  transform: scale(var(--puls0));
+  filter: drop-shadow(0 0 3px var(--pulsfarge));
+}
+
+.symbol-focus-bolge {
+  opacity: 0;
+  animation: symbol-focus-puls 1.8s ease-out infinite;
+}
+
+.symbol-focus-sen {
+  animation-delay: 0.9s;
+}
+
+@keyframes symbol-focus-puls {
   from {
-    transform: scale(1);
-    opacity: 0.9;
+    transform: scale(var(--puls0));
+    opacity: 0.85;
   }
   to {
-    transform: scale(1.7);
+    transform: scale(calc(var(--puls0) * 1.75));
     opacity: 0;
   }
+}
+
+/* Vises for valgt objekt, for treff fra datamodellen og i forhåndsvisningen i Symbol-admin. */
+.gh-valgt > .gh-sym > .symbol-focus-pulse,
+.gh-puls > .gh-sym > .symbol-focus-pulse,
+.gh-symbolkort:hover .symbol-focus-pulse {
+  display: block;
+}
+
+.gh-puls-aktiv > .gh-sym > .symbol-focus-pulse > g {
+  stroke-width: 3px;
+}
+
+/* Sort ramme på mørkt kart får en diskré lys glød; på lyse kart står rammefargen ren. */
+.gh-morkt-kart .symbol-focus-pulse[data-mork],
+.gh-symbolprove-mork .symbol-focus-pulse[data-mork] {
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.65));
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gh-valgt > .gh-sym::after {
+  .symbol-focus-bolge {
     animation: none;
-    opacity: 0;
   }
 }
 
@@ -1431,8 +1477,8 @@
 
 .gh-symbolprove {
   display: grid;
-  width: 58px;
-  height: 58px;
+  width: 66px;
+  height: 66px;
   place-items: center;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -1466,4 +1512,11 @@
 .gh-slippsone:hover {
   border-color: var(--spot);
   color: var(--foreground);
+}
+
+/* Glatt skyver for symbolstørrelsen på kartet. */
+.gh-skyver {
+  height: 16px;
+  accent-color: var(--primary);
+  cursor: pointer;
 }

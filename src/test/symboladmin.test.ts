@@ -61,9 +61,9 @@ describe("sikker SVG", () => {
 });
 
 describe("symbolstørrelse", () => {
-  it("holder seg mellom 75 % og 150 % med 100 % som standard", () => {
-    expect(gyldigSkala(0.2)).toBe(0.75);
-    expect(gyldigSkala(3)).toBe(1.5);
+  it("holder seg innenfor grensene med 100 % som standard", () => {
+    expect(gyldigSkala(0.2)).toBe(0.5);
+    expect(gyldigSkala(3)).toBe(1.8);
     expect(gyldigSkala("1.25")).toBe(1.25);
     expect(gyldigSkala("tull")).toBe(1);
   });

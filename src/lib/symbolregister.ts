@@ -21,8 +21,8 @@ export interface Symboltilstand {
 export const CUSTOM_SYMBOLS_KEY = "gh_custom_symbols_v1";
 export const SYMBOL_SCALE_KEY = "gh_symbol_scale_v1";
 
-export const MIN_SYMBOL_SCALE = 0.75;
-export const MAX_SYMBOL_SCALE = 1.5;
+export const MIN_SYMBOL_SCALE = 0.5;
+export const MAX_SYMBOL_SCALE = 1.8;
 export const STANDARD_SYMBOL_SCALE = 1;
 /** Større filer fyller nettleserens lager uten å gi et bedre kartsymbol. */
 export const MAKS_SVG_BYTE = 200_000;

@@ -1,4 +1,11 @@
-import { useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import {
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type DragEvent,
+  type ReactNode,
+} from "react";
 import {
   ChevronDown,
   Download,
@@ -34,6 +41,7 @@ import { Switch } from "@/components/ui/switch";
 import { lesFilSomTekst, useSymbolRegistry } from "@/context/SymbolRegistryContext";
 import type { Register } from "@/lib/situasjonsbilde";
 import { matchFiler, normaliser } from "@/lib/symbolmatching";
+import { SHAPE_NAVN, symbolrammer, type SymbolFrame } from "@/utils/symbolFrameExtractor";
 import { MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, STANDARD_SYMBOL_SCALE } from "@/lib/symbolregister";
 import {
   SYMBOLOPPFØRINGER,
@@ -41,6 +49,8 @@ import {
   codeKeyFor,
   finnSymbol,
   nøkkelForObjekt,
+  rammeFor,
+  symbolbilde,
   type Symbolkategori,
   type Symboloppføring,
 } from "@/utils/symbolMapper";
@@ -102,6 +112,7 @@ function Statusmerke({ o, egen }: { o: Symboloppføring; egen: boolean }) {
 function Symbolkort({
   o,
   egenFil,
+  ramme,
   kartId,
   onFil,
   onTilbakestill,
@@ -109,6 +120,8 @@ function Symbolkort({
 }: {
   o: Symboloppføring;
   egenFil: string | null;
+  /** Ytterformen og rammefargen fokuspulsen bruker for dette symbolet. */
+  ramme: SymbolFrame;
   kartId: string | null;
   onFil: (fil: File) => void;
   onTilbakestill: () => void;
@@ -139,10 +152,10 @@ function Symbolkort({
     >
       <div className="flex shrink-0 gap-1" aria-label="Forhåndsvisning på lyst og mørkt underlag">
         <span title="Lyst gråtonekart" className="gh-symbolprove gh-symbolprove-lys">
-          <SchemaSymbol {...nøkkel} size={38} />
+          <SchemaSymbol {...nøkkel} size={34} puls />
         </span>
         <span title="Mørkt taktisk underlag" className="gh-symbolprove gh-symbolprove-mork">
-          <SchemaSymbol {...nøkkel} size={38} />
+          <SchemaSymbol {...nøkkel} size={34} puls />
         </span>
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -154,6 +167,17 @@ function Symbolkort({
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-1">
           <Statusmerke o={o} egen={egenFil !== null} />
+          <span
+            title="Form og rammefarge på fokuspulsen – hold pekeren over kortet for å se den"
+            className="inline-flex items-center gap-1 rounded-sm border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+          >
+            <span
+              aria-hidden
+              style={{ background: ramme.borderColor }}
+              className="size-2 rounded-full ring-1 ring-foreground/40"
+            />
+            {SHAPE_NAVN[ramme.shapeKind]} · {ramme.borderColor.toUpperCase()}
+          </span>
           {egenFil && (
             <span className="max-w-full truncate font-mono text-[10px] text-muted-foreground">
               {egenFil}
@@ -347,6 +371,13 @@ export function SymbolAdminModal({ åpen, onÅpen, register, onSeIKartet }: Symb
 
   const prosent = Math.round(reg.symbolScale * 100);
 
+  /* Rammene leses fra SVG-filene i bakgrunnen; kortene oppdateres når de er klare. */
+  useSyncExternalStore(symbolrammer.abonner, symbolrammer.versjon, symbolrammer.versjon);
+  const rammen = (o: Symboloppføring) => {
+    const { form, src } = symbolbilde(o, reg.customSymbols);
+    return rammeFor(form, src);
+  };
+
   return (
     <Dialog open={åpen} onOpenChange={onÅpen}>
       <DialogContent
@@ -466,7 +497,7 @@ export function SymbolAdminModal({ åpen, onÅpen, register, onSeIKartet }: Symb
               <label htmlFor="symbolstørrelse" className="font-medium text-foreground">
                 Symbolstørrelse i kartet:
               </label>
-              <span className="text-muted-foreground">75 %</span>
+              <span className="text-muted-foreground">{MIN_SYMBOL_SCALE * 100} %</span>
               <Slider
                 id="symbolstørrelse"
                 aria-label="Symbolstørrelse i kartet"
@@ -477,7 +508,7 @@ export function SymbolAdminModal({ åpen, onÅpen, register, onSeIKartet }: Symb
                 onValueChange={([verdi]) => reg.setSymbolScale((verdi ?? 100) / 100)}
                 className="w-36"
               />
-              <span className="text-muted-foreground">150 %</span>
+              <span className="text-muted-foreground">{MAX_SYMBOL_SCALE * 100} %</span>
               <output className="w-11 text-right font-mono font-semibold text-foreground">
                 {prosent} %
               </output>
@@ -652,6 +683,7 @@ export function SymbolAdminModal({ åpen, onÅpen, register, onSeIKartet }: Symb
                     key={codeKey}
                     o={o}
                     egenFil={reg.customSymbols[codeKey]?.fileName ?? null}
+                    ramme={rammen(o)}
                     kartId={iBruk.get(codeKey) ?? null}
                     onFil={(fil) => void byttEn(o, fil)}
                     onTilbakestill={() => reg.resetSymbol(codeKey)}

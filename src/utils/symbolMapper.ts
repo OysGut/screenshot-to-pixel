@@ -32,7 +32,14 @@ import {
 
 import { KODELISTER, type Kodelistenavn } from "@/data/codelists";
 import { SYMBOLFILER } from "@/data/symbolfiler";
-import { symbolKey, symbolregister } from "@/lib/symbolregister";
+import { symbolKey, symbolregister, type CustomSymbols } from "@/lib/symbolregister";
+import {
+  fallbackFrame,
+  kjentRamme,
+  symbolrammer,
+  type ShapeKind,
+  type SymbolFrame,
+} from "@/utils/symbolFrameExtractor";
 import type {
   Aktør,
   Hendelse,
@@ -579,6 +586,43 @@ export function nøkkelForObjekt(klasse: string, data: object): Symbolnøkkel | 
 /** Lys bakgrunn tonet med en farge, f.eks. etatens. Tar navnet på en CSS-variabel. */
 export const tonetBakgrunn = (variabel: string) => `color-mix(in oklch, var(${variabel}) 42%, var(--symbol-bak))`;
 
+const RESERVEFORM: Record<Symbolform, Exclude<ShapeKind, "annet">> = {
+  femkant: "femkant",
+  firkant: "firkant",
+  diamant: "diamant",
+  sirkel: "sirkel",
+  skive: "sirkel",
+  ingen: "sirkel",
+};
+
+/** Bildet som vises for et symbol akkurat nå: egendefinert SVG, standardfil eller kategoriens ramme. */
+export function symbolbilde(symbol: Symboloppføring, customSymbols: CustomSymbols, linje = false) {
+  const linjevariant = linje && symbol.linjefil !== null;
+  /* En egendefinert SVG erstatter symbolet i samme ramme; linjevarianten har sin egen fil. */
+  const egen = linjevariant ? undefined : customSymbols[codeKeyFor(symbol)];
+  const symbolfil = egen ? egen.fileName : linjevariant ? symbol.linjefil : symbol.fil;
+  const ramme = symbolfil ? null : (VINNERE.get(RAMME[symbol.kategori] ?? "")?.fil ?? null);
+  const bilde = symbolfil ?? ramme;
+  return {
+    egen,
+    symbolfil,
+    ramme,
+    form: linjevariant ? ("skive" as const) : symbol.form,
+    src: egen ? egen.dataUrl : bilde ? symbolsti(bilde) : null,
+  };
+}
+
+/**
+ * Rammen fokuspulsen tegner. På skive ligger bildet innfelt, så der følger pulsen skiven. Ellers
+ * leses ytterformen ut av SVG-en; til den er hentet, eller når den mangler, brukes symbolets form.
+ */
+export function rammeFor(form: Symbolform, src: string | null): SymbolFrame & { innfelt: boolean } {
+  const reserve = { ...fallbackFrame(RESERVEFORM[form]), innfelt: false };
+  if (form === "skive" || !src) return reserve;
+  const lest = kjentRamme(src);
+  return lest ? { ...lest, innfelt: true } : reserve;
+}
+
 export interface SchemaSymbolProps extends Symbolnøkkel {
   /** Bredde og høyde i piksler. */
   size?: number;
@@ -588,6 +632,8 @@ export interface SchemaSymbolProps extends Symbolnøkkel {
   kant?: string;
   /** Bruk linjevarianten av symbolet når den finnes. */
   linje?: boolean;
+  /** Tar med fokuspulsen i symbolets egen form og rammefarge. Den vises av stilen rundt symbolet. */
+  puls?: boolean;
   className?: string;
 }
 
@@ -600,6 +646,7 @@ export function SchemaSymbol({
   bakgrunn,
   kant,
   linje = false,
+  puls = false,
   className,
   ...symbolnøkkel
 }: SchemaSymbolProps): ReactElement {
@@ -610,14 +657,10 @@ export function SchemaSymbol({
     symbolregister.les,
     symbolregister.les,
   );
-  const linjevariant = linje && symbol.linjefil !== null;
-  /* En egendefinert SVG erstatter symbolet i samme ramme; linjevarianten har sin egen fil. */
-  const egen = linjevariant ? undefined : customSymbols[codeKeyFor(symbol)];
-  const symbolfil = egen ? egen.fileName : linjevariant ? symbol.linjefil : symbol.fil;
-  const ramme = symbolfil ? null : (VINNERE.get(RAMME[symbol.kategori] ?? "")?.fil ?? null);
-  const form = linjevariant ? "skive" : symbol.form;
-  const bilde = symbolfil ?? ramme;
-  const bildesti = egen ? egen.dataUrl : bilde ? symbolsti(bilde) : null;
+  /* Rammene hentes fra SVG-filene i bakgrunnen; symbolet tegnes på nytt når de er lest. */
+  useSyncExternalStore(symbolrammer.abonner, symbolrammer.versjon, symbolrammer.versjon);
+  const { egen, symbolfil, ramme, form, src: bildesti } = symbolbilde(symbol, customSymbols, linje);
+  const pulsramme = puls ? rammeFor(form, bildesti) : null;
   const reservekant = !symbolfil && !ramme ? "var(--symbol-strek)" : undefined;
   const ytterkant = kant ?? reservekant;
 
@@ -637,6 +680,29 @@ export function SchemaSymbol({
       "data-symbol": symbolfil ?? "reserveikon",
       ...(egen ? { "data-egendefinert": "" } : {}),
     },
+    pulsramme
+      ? createElement(
+          "svg",
+          {
+            className: "symbol-focus-pulse",
+            viewBox: pulsramme.viewBox,
+            "aria-hidden": true,
+            "data-form": pulsramme.shapeKind,
+            /* Fargen er den ytre konturen når symbolet har en, ellers rammefargen i SVG-en. */
+            style: { "--pulsfarge": kant ?? pulsramme.borderColor } as CSSProperties,
+            ...(kant ? { "data-kant": "" } : {}),
+            ...(!kant && pulsramme.mørk ? { "data-mork": "" } : {}),
+            ...(pulsramme.innfelt ? {} : { "data-hel": "" }),
+          },
+          ...["fast", "bolge", "bolge symbol-focus-sen"].map((lag) =>
+            createElement("g", {
+              key: lag,
+              className: `symbol-focus-${lag}`,
+              dangerouslySetInnerHTML: { __html: pulsramme.shapeSvgMarkup },
+            }),
+          ),
+        )
+      : null,
     ytterkant ? createElement("span", { className: "gh-sym-kant" }) : null,
     form === "ingen" ? null : createElement("span", { className: "gh-sym-bak" }),
     bildesti ? createElement("img", { src: bildesti, alt: "", draggable: false }) : null,

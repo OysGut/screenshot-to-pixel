@@ -1,5 +1,6 @@
 import {
   Suspense,
+  useSyncExternalStore,
   lazy,
   useEffect,
   useMemo,
@@ -27,6 +28,7 @@ import { SchemaModelExplorer } from "@/components/SchemaModelExplorer";
 import { SymbolAdminModal } from "@/components/SymbolAdminModal";
 import { SymbolRegistryProvider, useSymbolRegistry } from "@/context/SymbolRegistryContext";
 import { STANDARD_LABEL_MODE, type LabelMode } from "@/lib/etiketter";
+import { symbolrammer } from "@/utils/symbolFrameExtractor";
 import { WindParticleCanvas } from "@/components/WindParticleCanvas";
 import { Værpanel } from "@/components/vaer/Vaerpanel";
 import { useVær } from "@/hooks/useVaer";
@@ -153,6 +155,13 @@ function Løsning({
   const [labelMode, setLabelMode] = useState<LabelMode>(STANDARD_LABEL_MODE);
   const [symbolAdminÅpen, setSymbolAdminÅpen] = useState(false);
   const { customSymbols, customCount, symbolScale } = useSymbolRegistry();
+  /* Kartet tegner markørene på nytt når et symbol byttes og når rammen til en SVG er lest. */
+  const rammeversjon = useSyncExternalStore(
+    symbolrammer.abonner,
+    symbolrammer.versjon,
+    symbolrammer.versjon,
+  );
+  const symbolversjon = useMemo(() => ({}), [customSymbols, rammeversjon]);
   const [panelÅpent, setPanelÅpent] = useState(true);
   const [tidssteg, setTidssteg] = useState<Tidssteg>("nå");
   const [spiller, setSpiller] = useState(false);
@@ -446,7 +455,7 @@ function Løsning({
                   valgtId={valgtId}
                   fokus={fokus}
                   labelMode={labelMode}
-                  symbolversjon={customSymbols}
+                  symbolversjon={symbolversjon}
                   symbolScale={symbolScale}
                   zoom={zoom}
                   autoGeneralisering={autoGeneralisering}
