@@ -113,6 +113,7 @@ export default function Kart({ scenario, register, lag, perspektiv, bakgrunn, va
   const beholder = useRef<HTMLDivElement>(null);
   const kart = useRef<L.Map | null>(null);
   const tegnelag = useRef<L.LayerGroup | null>(null);
+  const zoomer = useRef(false);
   const velg = useRef(onVelg);
   velg.current = onVelg;
 
@@ -131,7 +132,13 @@ export default function Kart({ scenario, register, lag, perspektiv, bakgrunn, va
       element.classList.toggle("gh-z16", zoom >= 16);
     };
     oppdaterZoomklasser();
-    map.on("zoomend", oppdaterZoomklasser);
+    map.on("zoomanim", () => {
+      zoomer.current = true;
+    });
+    map.on("zoomend", () => {
+      zoomer.current = false;
+      oppdaterZoomklasser();
+    });
 
     const størrelse = new ResizeObserver(() => map.invalidateSize());
     størrelse.observe(element);
@@ -158,7 +165,14 @@ export default function Kart({ scenario, register, lag, perspektiv, bakgrunn, va
     if (!map || !fokus) return;
     const koordinater = fokusgeometrier(register, fokus.id).flatMap(alleKoordinater).map(tilLatLng);
     if (koordinater.length === 0) return;
-    map.fitBounds(L.latLngBounds(koordinater), { padding: [70, 70], maxZoom: koordinater.length === 1 ? 16 : 18 });
+    const tilpass = () =>
+      map.fitBounds(L.latLngBounds(koordinater), { padding: [70, 70], maxZoom: koordinater.length === 1 ? 16 : 18 });
+    /* Leaflet forkaster nye utsnitt mens en zoomanimasjon pågår, så vi venter til den er ferdig. */
+    if (zoomer.current) map.once("zoomend", tilpass);
+    else tilpass();
+    return () => {
+      map.off("zoomend", tilpass);
+    };
   }, [fokus, register]);
 
   useEffect(() => {
