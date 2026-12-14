@@ -14,16 +14,23 @@ import { ClientOnly, createFileRoute } from "@tanstack/react-router";
 import type { Map as Leafletkart } from "leaflet";
 import {
   ChevronUp,
+  EyeOff,
+  Focus,
+  MapPin,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightOpen,
   ScanLine,
+  Settings,
+  Timer,
   Workflow,
 } from "lucide-react";
 
 import { toast } from "sonner";
 
+import { OperationalSearch } from "@/components/OperationalSearch";
 import { SchemaModelExplorer } from "@/components/SchemaModelExplorer";
+import type { Stedstreff, Søkekontekst, Treff } from "@/utils/searchEngine";
 import { AdminModal, type Adminfane } from "@/components/admin/AdminModal";
 import { AuthProvider } from "@/context/AuthContext";
 import { endringslogg } from "@/lib/endringslogg";
@@ -139,6 +146,9 @@ function Situasjonsbilde() {
 
 /** «Se i kartet» fra Symbol-admin zoomer minst så langt inn. */
 const SYMBOL_MIN_ZOOM = 15;
+/** Søketreff åpnes på et detaljnivå der objektet vises som seg selv: punkter, øvrige, ruter og byggsider. */
+const SØKEZOOM = { punkt: 15, utstrekning: 14, referanse: 17 } as const;
+const SKRIVEFELT = "input, textarea, select, [contenteditable='true'], [role='textbox']";
 
 const PAKKENØKKEL = ["Hendelser", "Hendelsesrelatert", "Ressurser", "Tiltak", "Kontekst"] as const;
 
@@ -238,6 +248,27 @@ function Løsning({
   const [fremhevEgenEtat, setFremhevEgenEtat] = useState(true);
   const [zoom, setZoom] = useState(12);
   const [autoGeneralisering, setAutoGeneralisering] = useState(true);
+
+  /* ───────────── Ren operativ visning: kartverktøy, tidslinje og prototypeknapper kan skjules ───────────── */
+
+  const [showMapControls, setShowMapControls] = useState(true);
+  const [showTimeline, setShowTimeline] = useState(true);
+  const [renModus, setRenModus] = useState(false);
+  useEffect(() => {
+    const vedTast = (hendelse: KeyboardEvent) => {
+      if (hendelse.key.toLowerCase() !== "h" || hendelse.repeat) return;
+      if (hendelse.ctrlKey || hendelse.metaKey || hendelse.altKey) return;
+      if (hendelse.target instanceof Element && hendelse.target.closest(SKRIVEFELT)) return;
+      setShowMapControls((vis) => !vis);
+    };
+    window.addEventListener("keydown", vedTast);
+    return () => window.removeEventListener("keydown", vedTast);
+  }, []);
+  /* Når kartverktøyene vises igjen, er den rene modusen over. */
+  useEffect(() => {
+    if (showMapControls) setRenModus(false);
+  }, [showMapControls]);
+  const [søkenål, setSøkenål] = useState<Stedstreff | null>(null);
 
   useEffect(() => {
     if (!spiller) return;
@@ -352,7 +383,14 @@ function Løsning({
     activeInstanceId,
     spotlightActive,
     xrayMode,
+    setXrayMode,
   } = useSchemaExplorer();
+  const startRenModus = () => {
+    setXrayMode(false);
+    setModelViewMode("closed");
+    setShowMapControls(false);
+    setRenModus(true);
+  };
   const [linseMinimert, setLinseMinimert] = useState(false);
   const [linsehøyde, setLinsehøyde] = useState(0);
   /* Linsen hører til røntgen uten åpen modell; da viker tidslinjen plass så de aldri overlapper. */
@@ -467,6 +505,64 @@ function Løsning({
           retning: nedstrøms(værtime.vindretning),
         }
       : null;
+  /* ───────────── Operativt søk ───────────── */
+
+  const vindkast = vær.noeLagPå && !vær.laster ? værtime.vindkast : null;
+  const aktiveSektorer = vær.lag.vifte && !vær.laster ? sektorer : null;
+  const søkekilde = useMemo<Omit<Søkekontekst, "origo">>(
+    () => ({
+      scenario,
+      arkiverte: arkiv.alle,
+      perspektiv,
+      vindkast,
+      sektorer: aktiveSektorer ?? [],
+    }),
+    [scenario, arkiv, perspektiv, vindkast, aktiveSektorer],
+  );
+  const søkeutgangspunkt = useMemo(() => {
+    if (!aktivHendelse || arkiv.alle.has(aktivHendelse.identifikasjon.lokalId)) return null;
+    const id = aktivHendelse.identifikasjon.lokalId;
+    return {
+      id,
+      navn: aktivHendelse.betegnelse ?? register.get(id)?.tittel ?? "aktiv hendelse",
+      punkt: aktivHendelse.punkt.coordinates,
+    };
+  }, [aktivHendelse, arkiv, register]);
+
+  const åpneSøketreff = (treff: Treff) => {
+    if ((treff.slag === "rute" || treff.slag === "byggside") && treff.punkt) {
+      /* En rute eller byggside er en del av systemet sitt: systemet velges, kartet går til delen. */
+      if (arkiv.alle.has(treff.id)) setShowArchived(true);
+      setLag((forrige) => ({ ...forrige, referansesystem: true }));
+      velg(treff.id);
+      const [lengde = 0, bredde = 0] = treff.punkt;
+      leafletkart?.flyTo([bredde, lengde], SØKEZOOM.referanse, { duration: 0.9 });
+      return;
+    }
+    const erPunkt = register.get(treff.id)?.geometrier.every((g) => g.type === "Point") ?? true;
+    velgOgFokuser(treff.id);
+    setFokus((forrige) => ({
+      id: treff.id,
+      n: (forrige?.n ?? 0) + 1,
+      minZoom: erPunkt ? SØKEZOOM.punkt : SØKEZOOM.utstrekning,
+    }));
+  };
+
+  const tilordneFraSøk = (ressursId: string) => {
+    if (!søkeutgangspunkt) return;
+    tilordneRessurs(ressursId, søkeutgangspunkt.id);
+    toast.success(
+      `${register.get(ressursId)?.tittel ?? "Ressursen"} tilordnet ${søkeutgangspunkt.navn}`,
+      { description: "tilgjengelighetOps = opptatt · tilgjengelighetHendelse = ledig" },
+    );
+  };
+
+  const visSted = (sted: Stedstreff) => {
+    setSøkenål(sted);
+    const [lengde = 0, bredde = 0] = sted.punkt;
+    leafletkart?.flyTo([bredde, lengde], Math.max(zoom, SØKEZOOM.punkt), { duration: 1.2 });
+  };
+
   /* Nullstiller alt brukeren har lagt inn eller endret. Symbolregisteret røres ikke. */
   const nullstillScenario = () => {
     setAdminÅpen(false);
@@ -476,6 +572,7 @@ function Løsning({
     setValgtId(null);
     setAktivHendelseId(null);
     setNyttValg(null);
+    setSøkenål(null);
     setFokus(null);
     setSpiller(false);
     setTidssteg("nå");
@@ -503,6 +600,22 @@ function Løsning({
         øvelse={øvelse}
         onRegistrer={registrering.åpne}
         onAdmin={() => setAdminÅpen(true)}
+        renModus={renModus}
+        onAvsluttRenModus={() => setShowMapControls(true)}
+        søk={
+          <OperationalSearch
+            kilde={søkekilde}
+            aktivHendelse={søkeutgangspunkt}
+            hentKartsenter={() => {
+              const senter = leafletkart?.getCenter();
+              return senter ? [senter.lng, senter.lat] : null;
+            }}
+            onVelg={åpneSøketreff}
+            onTilordne={tilordneFraSøk}
+            onKvitterUt={(id) => livssyklus.onStatus(id, "gjennomførtEllerAvsluttet")}
+            onSted={visSted}
+          />
+        }
         vær={{ panelÅpent: vær.panelÅpent, sammendrag: værsammendrag, onVeksle: vær.vekslePanel }}
       />
       <Registreringsdialog reg={registrering} scenario={aktivt} />
@@ -542,7 +655,9 @@ function Løsning({
             style={
               visLinse && linsehøyde > 0
                 ? ({ "--kartbunn": `${linsehøyde + 22}px` } as CSSProperties)
-                : undefined
+                : !visLinse && !showTimeline
+                  ? ({ "--kartbunn": "44px" } as CSSProperties)
+                  : undefined
             }
             className="@container relative isolate min-w-0 flex-1"
           >
@@ -572,6 +687,7 @@ function Løsning({
                   spotlight={spotlight}
                   xray={xrayMode}
                   vær={værkartlag}
+                  søkenål={søkenål}
                   onVelg={velg}
                   onKart={setLeafletkart}
                   onZoom={setZoom}
@@ -619,69 +735,160 @@ function Løsning({
                     registrering.åpne();
                   }}
                 />
-                {plassering ? (
+                {søkenål && (
+                  <p
+                    role="status"
+                    className="flex max-w-full items-center gap-2 rounded-sm border border-primary/60 bg-panel/95 py-1 pl-2.5 pr-1 text-xs shadow-lg"
+                  >
+                    <MapPin className="size-3.5 shrink-0 text-primary" aria-hidden />
+                    <span className="min-w-0 truncate font-semibold">{søkenål.navn}</span>
+                    <span className="shrink-0 text-muted-foreground">
+                      {søkenål.kilde === "stedsnavn" ? "Stedsnavn" : "Adresse"} · Kartverket
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSøkenål(null)}
+                      className="shrink-0 rounded-sm border border-border px-2 py-0.5 font-semibold text-foreground hover:border-primary focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      Fjern nål
+                    </button>
+                  </p>
+                )}
+                {plassering && (
                   <Plasseringsbanner
                     plassering={plassering}
                     onFullfør={registrering.fullførLinje}
                     onAvbryt={registrering.avbryt}
                   />
-                ) : (
-                  <div className="flex flex-wrap items-start gap-2">
-                    {modelViewMode === "split" && (
-                      <button
-                        type="button"
-                        onClick={() => setListerISplit((vis) => !vis)}
-                        aria-pressed={listerISplit}
-                        className={kartknapp}
-                      >
-                        {listerISplit ? (
-                          <PanelLeftClose className="size-4" aria-hidden />
-                        ) : (
-                          <PanelLeftOpen className="size-4" aria-hidden />
+                )}
+                <div className="grid max-w-full !pointer-events-none">
+                  <div
+                    inert={!showMapControls}
+                    data-skjult={showMapControls ? undefined : ""}
+                    className="gh-kartverktoy flex min-w-0 flex-col items-start gap-2 [grid-area:1/1] *:pointer-events-auto"
+                  >
+                    {!plassering && (
+                      <div className="flex flex-wrap items-start gap-2">
+                        {modelViewMode === "split" && (
+                          <button
+                            type="button"
+                            onClick={() => setListerISplit((vis) => !vis)}
+                            aria-pressed={listerISplit}
+                            className={kartknapp}
+                          >
+                            {listerISplit ? (
+                              <PanelLeftClose className="size-4" aria-hidden />
+                            ) : (
+                              <PanelLeftOpen className="size-4" aria-hidden />
+                            )}
+                            {listerISplit ? "Skjul lister" : "Vis lister"}
+                          </button>
                         )}
-                        {listerISplit ? "Skjul lister" : "Vis lister"}
-                      </button>
-                    )}
-                    <div
-                      role="radiogroup"
-                      aria-label="Bakgrunnskart"
-                      className="flex overflow-hidden rounded-sm border border-border bg-panel shadow-lg"
-                    >
-                      {BAKGRUNNSKART.map((kart) => (
-                        <button
-                          key={kart.id}
-                          type="button"
-                          role="radio"
-                          aria-checked={kart.id === bakgrunn}
-                          onClick={() => setBakgrunn(kart.id)}
-                          className={`border-r border-border px-3 py-1.5 text-xs font-semibold last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
-                            kart.id === bakgrunn
-                              ? "bg-primary text-primary-foreground"
-                              : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                          }`}
+                        <div
+                          role="radiogroup"
+                          aria-label="Bakgrunnskart"
+                          className="flex overflow-hidden rounded-sm border border-border bg-panel shadow-lg"
                         >
-                          {kart.navn}
+                          {BAKGRUNNSKART.map((kart) => (
+                            <button
+                              key={kart.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={kart.id === bakgrunn}
+                              onClick={() => setBakgrunn(kart.id)}
+                              className={`border-r border-border px-3 py-1.5 text-xs font-semibold last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+                                kart.id === bakgrunn
+                                  ? "bg-primary text-primary-foreground"
+                                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                              }`}
+                            >
+                              {kart.navn}
+                            </button>
+                          ))}
+                        </div>
+                        <Tegnforklaring
+                          scenario={scenario}
+                          onSymbolAdmin={åpneSymbolAdmin}
+                        />
+                        <Skjemamerknader
+                          åpen={merknader.åpen}
+                          fokusNummer={merknader.nummer}
+                          onÅpen={(åpen) => setMerknader({ åpen, nummer: null })}
+                        />
+
+                        <button
+                          type="button"
+                          onClick={() => setShowMapControls(false)}
+                          aria-keyshortcuts="H"
+                          title="Skjul verktøy (H)"
+                          className={kartknapp}
+                        >
+                          <EyeOff className="size-4" aria-hidden />
+                          <span className="@max-[1100px]:sr-only">Skjul verktøy</span>
+                          <kbd className="rounded-sm border border-border px-1 font-mono text-[10px] font-bold leading-4 text-muted-foreground">
+                            H
+                          </kbd>
                         </button>
-                      ))}
-                    </div>
-                    <Tegnforklaring
-                      scenario={scenario}
-                      onSymbolAdmin={åpneSymbolAdmin}
-                    />
-                    <Skjemamerknader
-                      åpen={merknader.åpen}
-                      fokusNummer={merknader.nummer}
-                      onÅpen={(åpen) => setMerknader({ åpen, nummer: null })}
+                        <button
+                          type="button"
+                          onClick={startRenModus}
+                          title="Ren operativ modus: skjuler kartverktøyene og prototypeknappene i toppfeltet"
+                          className={kartknapp}
+                        >
+                          <Focus className="size-4" aria-hidden />
+                          <span className="@max-[1100px]:sr-only">Ren operativ modus</span>
+                        </button>
+                      </div>
+                    )}
+                    <Zoomstatus
+                      zoom={zoom}
+                      auto={autoGeneralisering}
+                      onAuto={setAutoGeneralisering}
+                      labelMode={labelMode}
+                      onLabelMode={setLabelMode}
                     />
                   </div>
-                )}
-                <Zoomstatus
-                  zoom={zoom}
-                  auto={autoGeneralisering}
-                  onAuto={setAutoGeneralisering}
-                  labelMode={labelMode}
-                  onLabelMode={setLabelMode}
-                />
+                  <div
+                    inert={showMapControls}
+                    data-skjult={showMapControls ? "" : undefined}
+                    role="group"
+                    aria-label="Skjulte kartverktøy"
+                    className="gh-verktoypille flex w-fit items-center self-start rounded-full border border-border bg-panel/80 text-[11px] font-semibold text-foreground shadow-lg backdrop-blur-sm [grid-area:1/1] pointer-events-auto"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setShowMapControls(true)}
+                      aria-keyshortcuts="H"
+                      className="flex items-center gap-1.5 rounded-l-full py-1 pl-2.5 pr-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <Settings className="size-3.5" aria-hidden />
+                      Vis kartverktøy (H)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowTimeline((vis) => !vis)}
+                      aria-pressed={showTimeline}
+                      title={showTimeline ? "Skjul tidslinjen" : "Vis tidslinjen"}
+                      className={`flex items-center gap-1 border-l border-border px-2 py-1 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring ${showTimeline ? "" : "text-muted-foreground"}`}
+                    >
+                      <Timer className="size-3.5" aria-hidden />
+                      Tidslinje
+                      <span className="font-mono text-[10px] uppercase">
+                        {showTimeline ? "på" : "av"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => (renModus ? setRenModus(false) : startRenModus())}
+                      aria-pressed={renModus}
+                      title="Skjuler også prototypeknappene i toppfeltet (Datamodell, Skjema-røntgen, Admin)"
+                      className={`flex items-center gap-1 rounded-r-full border-l border-border py-1 pl-2 pr-2.5 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring ${renModus ? "text-primary" : "text-muted-foreground"}`}
+                    >
+                      <Focus className="size-3.5" aria-hidden />
+                      Ren operativ modus
+                    </button>
+                  </div>
+                </div>
               </div>
               {(vær.panelÅpent || !panelÅpent) && (
                 <div className="flex max-h-full min-h-0 flex-col items-end gap-2 @max-[860px]:items-start">
@@ -724,6 +931,8 @@ function Løsning({
                 framskrivningPå={lag.framskrivning}
                 onTidssteg={velgTidssteg}
                 onSpill={spill}
+                sammenlagt={!showTimeline}
+                onSammenlagt={(sammenlagt) => setShowTimeline(!sammenlagt)}
               />
             )}
             {linseMulig && linseMinimert && (
@@ -768,7 +977,7 @@ function Løsning({
         <SchemaModelExplorer scenario={scenario} register={register} />
       </div>
 
-      {modelViewMode === "closed" && (
+      {modelViewMode === "closed" && !renModus && (
         <button
           type="button"
           onClick={() => setModelViewMode("split")}

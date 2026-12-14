@@ -1,4 +1,15 @@
-import { ArrowUp, Droplet, Plus, Radar, ScanLine, ShieldCheck, Wind, Workflow } from "lucide-react";
+import type { ReactNode } from "react";
+import {
+  ArrowUp,
+  Droplet,
+  Focus,
+  Plus,
+  Radar,
+  ScanLine,
+  ShieldCheck,
+  Wind,
+  Workflow,
+} from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { SchemaSpotlight } from "@/components/SchemaSpotlight";
 import { Switch } from "@/components/ui/switch";
@@ -15,6 +26,11 @@ interface ToppfeltProps {
   øvelse: string | null;
   onRegistrer: () => void;
   onAdmin: () => void;
+  /** Det operative søkefeltet. */
+  søk: ReactNode;
+  /** Ren operativ modus: prototypeknappene (Datamodell, Skjema-røntgen, Admin) skjules. */
+  renModus: boolean;
+  onAvsluttRenModus: () => void;
   vær: {
     panelÅpent: boolean;
     /** Kort oppsummering når minst ett værlag er på. retning er dit vinden blåser, i grader. */
@@ -31,6 +47,9 @@ export function Toppfelt({
   øvelse,
   onRegistrer,
   onAdmin,
+  søk,
+  renModus,
+  onAvsluttRenModus,
   vær,
 }: ToppfeltProps) {
   const { erAdmin } = useAuth();
@@ -39,7 +58,7 @@ export function Toppfelt({
   const toppknapp =
     "flex shrink-0 items-center gap-1.5 rounded-sm border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
   return (
-    <header className="shrink-0">
+    <header className="relative z-30 shrink-0">
       {øvelse && (
         <SchemaSpotlight
           anchorId="øvelsesbanner"
@@ -58,12 +77,15 @@ export function Toppfelt({
           </div>
         </SchemaSpotlight>
       )}
-      <div className="flex h-14 items-center gap-4 border-b border-border bg-panel px-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid size-8 shrink-0 place-items-center rounded-sm bg-primary text-primary-foreground">
+      <div className="flex h-14 items-center gap-4 border-b border-border bg-panel px-4 max-[1500px]:gap-2.5">
+        <div className="flex min-w-0 shrink items-center gap-3">
+          <span
+            title="Geografiske hendelser – Felles situasjonsbilde"
+            className="grid size-8 shrink-0 place-items-center rounded-sm bg-primary text-primary-foreground"
+          >
             <Radar className="size-5" aria-hidden />
           </span>
-          <div className="min-w-0">
+          <div className="min-w-0 max-[1700px]:sr-only">
             <h1 className="truncate text-sm font-semibold tracking-wide text-foreground">
               Geografiske hendelser – Felles situasjonsbilde
             </h1>
@@ -72,6 +94,8 @@ export function Toppfelt({
             </p>
           </div>
         </div>
+
+        {søk}
 
         <button
           type="button"
@@ -82,10 +106,13 @@ export function Toppfelt({
           Registrer
         </button>
 
+        {!renModus && (
+        <>
         <button
           type="button"
           onClick={() => setModelViewMode(modelViewMode === "closed" ? "split" : "closed")}
           aria-pressed={modelViewMode !== "closed"}
+          title="Datamodell: vis SOSI/UML-modellen ved siden av kartet"
           className={`${toppknapp} ${
             modelViewMode !== "closed"
               ? "border-(--spot) bg-(--spot)/15 text-foreground"
@@ -93,7 +120,7 @@ export function Toppfelt({
           }`}
         >
           <Workflow className="size-4 text-(--spot)" aria-hidden />
-          Datamodell
+          <span className="max-[1450px]:sr-only">Datamodell</span>
         </button>
         <button
           type="button"
@@ -108,7 +135,7 @@ export function Toppfelt({
           }`}
         >
           <ScanLine className={`size-4 ${xrayMode ? "" : "text-(--spot)"}`} aria-hidden />
-          Skjema-røntgen
+          <span className="max-[1450px]:sr-only">Skjema-røntgen</span>
           <span className="text-[10px] font-bold uppercase">{xrayMode ? "På" : "Av"}</span>
           <kbd
             className={`rounded-sm border px-1 font-mono text-[10px] font-bold leading-4 ${
@@ -118,6 +145,8 @@ export function Toppfelt({
             X
           </kbd>
         </button>
+        </>
+        )}
         <button
           type="button"
           onClick={vær.onVeksle}
@@ -153,8 +182,8 @@ export function Toppfelt({
         <div className="ml-auto flex items-center gap-2">
           <label
             htmlFor="fremhev-egen-etat"
-            title={etatValgt ? undefined : "Velg en etat for å fremheve den i kartet"}
-            className={`mr-3 flex items-center gap-2 text-xs font-medium ${etatValgt ? "text-foreground" : "text-muted-foreground"}`}
+            title={etatValgt ? "Fremhev egen etat i kartet" : "Velg en etat for å fremheve den i kartet"}
+            className={`mr-2 flex shrink-0 items-center gap-2 whitespace-nowrap text-xs font-medium ${etatValgt ? "text-foreground" : "text-muted-foreground"}`}
           >
             <Switch
               id="fremhev-egen-etat"
@@ -162,11 +191,13 @@ export function Toppfelt({
               disabled={!etatValgt}
               onCheckedChange={onFremhevEgenEtat}
             />
-            Fremhev egen etat i kartet
+            <span className="max-[1450px]:sr-only">
+              Fremhev egen etat<span className="max-[2100px]:sr-only"> i kartet</span>
+            </span>
           </label>
           <span
             id="perspektiv-etikett"
-            className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+            className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground max-[1800px]:sr-only"
           >
             Aktørperspektiv
           </span>
@@ -191,7 +222,7 @@ export function Toppfelt({
                     aria-checked={aktiv}
                     onClick={() => onPerspektiv(valg.id)}
                     style={fargevariabel(variabel)}
-                    className={`flex items-center gap-1.5 border-b-[3px] border-r border-r-border px-3 py-1.5 text-xs font-semibold last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+                    className={`flex items-center gap-1.5 border-b-[3px] border-r border-r-border px-3 py-1.5 text-xs font-semibold whitespace-nowrap last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-[1450px]:px-2 ${
                       aktiv
                         ? "border-b-(--f) bg-accent text-foreground"
                         : "border-b-transparent text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -204,6 +235,17 @@ export function Toppfelt({
               })}
             </div>
           </SchemaSpotlight>
+          {renModus ? (
+            <button
+              type="button"
+              onClick={onAvsluttRenModus}
+              title="Ren operativ modus er på. Klikk for å vise prototypeknappene og kartverktøyene igjen (H)."
+              aria-label="Avslutt ren operativ modus"
+              className="ml-1 flex shrink-0 items-center rounded-sm border border-transparent px-2 py-2 text-muted-foreground/70 hover:border-border hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Focus className="size-4" aria-hidden />
+            </button>
+          ) : (
           <button
             type="button"
             onClick={onAdmin}
@@ -220,6 +262,7 @@ export function Toppfelt({
               />
             )}
           </button>
+          )}
         </div>
       </div>
     </header>

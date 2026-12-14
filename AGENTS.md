@@ -66,3 +66,4 @@ use the editor.
 - Auth: `AuthProvider`; `erAdmin` only hides UI, writes rely on RLS (`has_role`); admin only for a confirmed e-mail.
 - Global symbols: cloud I/O only in `SymbolRegistryContext.tsx`; scenario reset (`nullstillScenario`) never touches symbols.
 - Lifecycle (archive, sign-off, reopen, `versjonId`): only `src/utils/lifecycle.ts`; lists get `aktivtScenario`, the map draws archived objects only with `showArchived` (`ARKIVSTIL`).
+- Search: synonyms, ranking, distance/ETA and Kartverket parsing only in `src/utils/searchEngine.ts`; `OperationalSearch.tsx` renders, hits open via `velgOgFokuser`. Why: testable without DOM.

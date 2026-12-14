@@ -232,6 +232,8 @@ interface KartProps {
   xray: boolean;
   /** Værlagene: vindsektorer og nedbørskonturer, tegnet under de taktiske objektene. */
   vær: Værkartlag | null;
+  /** Midlertidig nål for et sted funnet i søket (stedsnavn eller adresse). */
+  søkenål: { navn: string; punkt: GeoJSON.Position } | null;
   onVelg: (id: string) => void;
   /** Gir vindanimasjonen tilgang til kartet, slik at partiklene følger panorering og zoom. */
   onKart: (kart: L.Map | null) => void;
@@ -259,6 +261,7 @@ export default function Kart({
   arkiverte,
   xray,
   vær,
+  søkenål,
   onVelg,
   onKart,
   onZoom,
@@ -443,6 +446,24 @@ export default function Kart({
         ]);
     }
   }, [vær, mørktKart]);
+
+  useEffect(() => {
+    const map = kart.current;
+    if (!map || !søkenål) return;
+    const nål = L.marker(tilLatLng(søkenål.punkt), {
+      interactive: false,
+      keyboard: false,
+      zIndexOffset: 5000,
+      icon: L.divIcon({
+        className: "gh-soknal-anker",
+        iconSize: [0, 0],
+        html: `<span class="gh-soknal" aria-hidden="true"></span><span class="gh-soknal-navn">${esc(søkenål.navn)}</span>`,
+      }),
+    }).addTo(map);
+    return () => {
+      nål.remove();
+    };
+  }, [søkenål]);
 
   useEffect(() => {
     const map = kart.current;

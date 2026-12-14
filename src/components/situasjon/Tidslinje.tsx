@@ -1,4 +1,4 @@
-import { Info, Pause, Play } from "lucide-react";
+import { ChevronDown, ChevronUp, Info, Pause, Play, Timer } from "lucide-react";
 import { SchemaSpotlight } from "@/components/SchemaSpotlight";
 import { RESTRIKSJON_FRAMSKREVET_SKADESTED, TIDSSTEG, type Tidssteg } from "@/lib/tidslinje";
 
@@ -8,13 +8,43 @@ interface TidslinjeProps {
   framskrivningPå: boolean;
   onTidssteg: (tidssteg: Tidssteg) => void;
   onSpill: (spiller: boolean) => void;
+  /** Sammenlagt vises tidslinjen som en tynn pille med aktivt tidssteg. */
+  sammenlagt: boolean;
+  onSammenlagt: (sammenlagt: boolean) => void;
 }
 
-export function Tidslinje({ tidssteg, spiller, framskrivningPå, onTidssteg, onSpill }: TidslinjeProps) {
+export function Tidslinje({
+  tidssteg,
+  spiller,
+  framskrivningPå,
+  onTidssteg,
+  onSpill,
+  sammenlagt,
+  onSammenlagt,
+}: TidslinjeProps) {
+  if (sammenlagt) {
+    const aktivt = TIDSSTEG.find((steg) => steg.id === tidssteg);
+    return (
+      <button
+        type="button"
+        onClick={() => onSammenlagt(false)}
+        aria-expanded={false}
+        aria-label={`Vis tidslinjen. Aktivt tidssteg: ${aktivt?.navn ?? ""}`}
+        title="Vis tidslinjen"
+        className="gh-tidspille absolute bottom-3 left-1/2 z-[1000] flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-panel/85 px-3 py-1 text-[11.5px] font-semibold text-foreground shadow-lg backdrop-blur-sm hover:border-primary focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <Timer className={`size-3.5 text-primary ${spiller ? "animate-pulse" : ""}`} aria-hidden />
+        <span className="font-mono font-bold text-primary">{aktivt?.kort}</span>
+        <span aria-hidden>·</span>
+        Tidslinje
+        <ChevronUp className="size-3.5 text-muted-foreground" aria-hidden />
+      </button>
+    );
+  }
   return (
     <section
       aria-label="Tidslinje for framskrivning"
-      className="absolute inset-x-3 bottom-3 z-[1000] @container mx-auto flex max-w-3xl items-stretch gap-2 rounded-sm border border-border bg-panel/90 p-1.5 shadow-lg backdrop-blur-sm"
+      className="gh-tidslinje absolute inset-x-3 bottom-3 z-[1000] @container mx-auto flex max-w-3xl items-stretch gap-2 rounded-sm border border-border bg-panel/90 p-1.5 shadow-lg backdrop-blur-sm"
     >
       <button
         type="button"
@@ -82,6 +112,16 @@ export function Tidslinje({ tidssteg, spiller, framskrivningPå, onTidssteg, onS
           )}
         </p>
       </div>
+      <button
+        type="button"
+        onClick={() => onSammenlagt(true)}
+        aria-expanded
+        aria-label="Skjul tidslinjen"
+        title="Skjul tidslinjen"
+        className="flex shrink-0 items-center rounded-sm border border-border bg-card px-1.5 text-muted-foreground hover:border-primary hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <ChevronDown className="size-4" aria-hidden />
+      </button>
     </section>
   );
 }
