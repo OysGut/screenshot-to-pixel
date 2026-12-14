@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { CheckCircle2, ChevronRight, Grid3x3, Layers, TriangleAlert } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
+import { lagmerknad } from "@/lib/generalisering";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   KARTLAG,
@@ -25,6 +26,8 @@ interface VenstrepanelProps {
   valgtId: string | null;
   lag: Lagvalg;
   antallAvvik: number;
+  zoom: number;
+  autoGeneralisering: boolean;
   onFokus: (id: string) => void;
   onLag: (id: LagId, på: boolean) => void;
   onTilordne: (ressursId: string, hendelseId: string) => void;
@@ -74,6 +77,8 @@ export function Venstrepanel({
   valgtId,
   lag,
   antallAvvik,
+  zoom,
+  autoGeneralisering,
   onFokus,
   onLag,
   onTilordne,
@@ -202,22 +207,38 @@ export function Venstrepanel({
           antall={`${lagPå} av ${KARTLAG.length} på`}
         >
           <ul className="mx-3 divide-y divide-border rounded-sm border border-border bg-card">
-            {KARTLAG.map((kartlag) => (
-              <li key={kartlag.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                <label
-                  htmlFor={`lag-${kartlag.id}`}
-                  className="min-w-0 text-[13px] leading-snug text-foreground"
-                >
-                  {kartlag.navn}
-                </label>
-                <Switch
-                  id={`lag-${kartlag.id}`}
-                  checked={lag[kartlag.id]}
-                  onCheckedChange={(på) => onLag(kartlag.id, på)}
-                  className="shrink-0"
-                />
-              </li>
-            ))}
+            {KARTLAG.map((kartlag) => {
+              const merknad = lag[kartlag.id]
+                ? lagmerknad(kartlag.id, zoom, autoGeneralisering)
+                : null;
+              return (
+                <li key={kartlag.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <div className="min-w-0">
+                    <label
+                      htmlFor={`lag-${kartlag.id}`}
+                      className="block text-[13px] leading-snug text-foreground"
+                    >
+                      {kartlag.navn}
+                    </label>
+                    {merknad && (
+                      <p
+                        id={`lagmerknad-${kartlag.id}`}
+                        className="mt-0.5 text-[10.5px] italic leading-snug text-muted-foreground"
+                      >
+                        {merknad}
+                      </p>
+                    )}
+                  </div>
+                  <Switch
+                    id={`lag-${kartlag.id}`}
+                    checked={lag[kartlag.id]}
+                    onCheckedChange={(på) => onLag(kartlag.id, på)}
+                    {...(merknad ? { "aria-describedby": `lagmerknad-${kartlag.id}` } : {})}
+                    className="shrink-0"
+                  />
+                </li>
+              );
+            })}
           </ul>
         </Sammenleggbar>
         <Sammenleggbar

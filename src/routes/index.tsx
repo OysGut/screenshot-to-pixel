@@ -7,6 +7,7 @@ import { Tegnforklaring } from "@/components/situasjon/Tegnforklaring";
 import { Tidslinje } from "@/components/situasjon/Tidslinje";
 import { Toppfelt } from "@/components/situasjon/Toppfelt";
 import { Venstrepanel } from "@/components/situasjon/Venstrepanel";
+import { Zoomstatus } from "@/components/situasjon/Zoomstatus";
 import { SCENARIOTID, ringerikeScenario } from "@/data/ringerikeScenario";
 import {
   ALLE_LAG_PÅ,
@@ -76,6 +77,8 @@ function Situasjonsbilde() {
   const [tidssteg, setTidssteg] = useState<Tidssteg>("nå");
   const [spiller, setSpiller] = useState(false);
   const [fremhevEgenEtat, setFremhevEgenEtat] = useState(true);
+  const [zoom, setZoom] = useState(12);
+  const [autoGeneralisering, setAutoGeneralisering] = useState(true);
 
   useEffect(() => {
     if (!spiller) return;
@@ -171,6 +174,8 @@ function Situasjonsbilde() {
           valgtId={valgtId}
           lag={lag}
           antallAvvik={antallAvvik}
+          zoom={zoom}
+          autoGeneralisering={autoGeneralisering}
           onFokus={velgOgFokuser}
           onLag={(id, på) => setLag((forrige) => ({ ...forrige, [id]: på }))}
           onTilordne={tilordneRessurs}
@@ -189,35 +194,41 @@ function Situasjonsbilde() {
                 fremhevEgenEtat={fremhevEgenEtat}
                 valgtId={valgtId}
                 fokus={fokus}
+                zoom={zoom}
+                autoGeneralisering={autoGeneralisering}
                 onVelg={velg}
+                onZoom={setZoom}
               />
             </Suspense>
           </ClientOnly>
 
-          <div className="absolute left-3 top-3 z-[1000] flex items-start gap-2">
-            <div
-              role="radiogroup"
-              aria-label="Bakgrunnskart"
-              className="flex overflow-hidden rounded-sm border border-border bg-panel shadow-lg"
-            >
-              {BAKGRUNNSKART.map((kart) => (
-                <button
-                  key={kart.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={kart.id === bakgrunn}
-                  onClick={() => setBakgrunn(kart.id)}
-                  className={`border-r border-border px-3 py-1.5 text-xs font-semibold last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
-                    kart.id === bakgrunn
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                  }`}
-                >
-                  {kart.navn}
-                </button>
-              ))}
+          <div className="absolute left-3 top-3 z-[1000] flex flex-col items-start gap-2">
+            <div className="flex items-start gap-2">
+              <div
+                role="radiogroup"
+                aria-label="Bakgrunnskart"
+                className="flex overflow-hidden rounded-sm border border-border bg-panel shadow-lg"
+              >
+                {BAKGRUNNSKART.map((kart) => (
+                  <button
+                    key={kart.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={kart.id === bakgrunn}
+                    onClick={() => setBakgrunn(kart.id)}
+                    className={`border-r border-border px-3 py-1.5 text-xs font-semibold last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+                      kart.id === bakgrunn
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    }`}
+                  >
+                    {kart.navn}
+                  </button>
+                ))}
+              </div>
+              <Tegnforklaring scenario={scenario} />
             </div>
-            <Tegnforklaring scenario={scenario} />
+            <Zoomstatus zoom={zoom} auto={autoGeneralisering} onAuto={setAutoGeneralisering} />
           </div>
 
           <Tidslinje

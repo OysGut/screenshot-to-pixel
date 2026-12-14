@@ -175,6 +175,10 @@
   --kart-relasjon: oklch(0.9 0.2 128);
   --kart-kontekst: oklch(0.82 0.17 80);
   --kart-rutenett: oklch(0.3 0.03 250);
+  --klynge-ressurs: oklch(0.8 0.14 200);
+  --klynge-tiltak: oklch(0.72 0.2 40);
+  --klynge-kontekst: var(--kart-kontekst);
+  --klynge-objekt: var(--kart-objekt);
   --bygg-hvit: oklch(0.99 0 0);
   --bygg-sort: oklch(0.15 0 0);
 
@@ -274,7 +278,7 @@
   position: absolute;
   left: 0;
   top: 0;
-  transform: translate(calc(-50% + var(--dx, 0px)), -50%);
+  transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px)));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -562,4 +566,99 @@
 
 .gh-anker-hoyre {
   transform: translate(10px, -50%);
+}
+
+/* ───────────── Leaflet: målestokksstyrt generalisering ───────────── */
+
+/* Klyngebrikke: fargekanten viser hvilke kategorier som ligger inni. */
+.gh-klynge {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  background: var(--ring);
+  box-shadow: 0 0 0 1.5px var(--kart-kontur), 0 2px 8px oklch(0 0 0 / 50%);
+}
+
+.gh-klynge b {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: oklch(0.2 0.017 250);
+  color: oklch(0.98 0 0);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.gh-stabel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.gh-teller {
+  background: oklch(0.2 0.017 250 / 94%);
+  color: oklch(0.98 0 0);
+  border: 1px solid oklch(1 0 0 / 35%);
+  border-radius: 9999px;
+  padding: 0 7px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+/* Fri ressurs på oversiktsnivå: en diskret prikk som ikke tar fokus fra hendelsene. */
+.gh-fripunkt {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: var(--tilgj-ikke-satt);
+  border: 1.5px solid var(--kart-kontur);
+  opacity: 0.85;
+}
+
+.gh-ombord {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  margin-left: 2px;
+  padding-left: 4px;
+  border-left: 1px solid oklch(1 0 0 / 35%);
+}
+
+/* Navnet under en hendelse ligger i sin egen markør; bare selve navnet tar imot klikk. */
+.gh-navn {
+  pointer-events: none;
+}
+
+.gh-navn-plass {
+  width: 46px;
+  height: 46px;
+}
+
+.gh-navn > .gh-under {
+  pointer-events: auto;
+}
+
+.gh-teller {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gh-form-firkant,
+.gh-form-sirkel {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid currentColor;
+}
+
+.gh-form-sirkel {
+  margin-left: 4px;
+  border-radius: 9999px;
 }
