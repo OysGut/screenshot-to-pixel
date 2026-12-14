@@ -1404,3 +1404,66 @@
 .gh-vaer-lys[data-status="rød"] {
   --lys: var(--vaer-lys-rod);
 }
+
+/* ───────────── Etiketter, symbolstørrelse og Symbol-admin ───────────── */
+
+/* Svevetekstene i kartet er kompakte og bryter linjen i stedet for å bli brede bannere. */
+.leaflet-tooltip.gh-tooltip {
+  max-width: 240px;
+  width: max-content;
+  white-space: normal;
+  line-height: 1.35;
+}
+
+/* Symbolstørrelsen settes på kartet og skalerer symbolene rundt midten, uten å flytte markørene. */
+.leaflet-container .gh-m > .gh-sym {
+  transform: scale(var(--symbolskala, 1));
+}
+
+.leaflet-container .gh-m > .gh-under {
+  margin-top: calc(4px + (var(--symbolskala, 1) - 1) * 18px);
+}
+
+:root {
+  --symbolprove-lys: oklch(0.87 0.004 250);
+  --symbolprove-mork: oklch(0.19 0.017 250);
+}
+
+.gh-symbolprove {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.gh-symbolprove-lys {
+  background: var(--symbolprove-lys);
+}
+
+.gh-symbolprove-mork {
+  background: var(--symbolprove-mork);
+}
+
+.gh-symbolkort,
+.gh-slippsone {
+  transition:
+    border-color 0.15s ease-out,
+    box-shadow 0.15s ease-out,
+    background-color 0.15s ease-out;
+}
+
+.gh-symbolkort[data-dra="true"],
+.gh-slippsone[data-dra="true"] {
+  border-color: var(--spot);
+  background: color-mix(in oklch, var(--spot) 10%, var(--card));
+  box-shadow:
+    0 0 0 2px color-mix(in oklch, var(--spot) 55%, transparent),
+    0 0 24px color-mix(in oklch, var(--spot) 45%, transparent);
+}
+
+.gh-slippsone:hover {
+  border-color: var(--spot);
+  color: var(--foreground);
+}

@@ -9,6 +9,8 @@ import {
   FARGEKODE_BYGG,
   KOMPLEKSITET,
   PRIORITET_HENDELSE,
+  TILGJENGELIGHET_HENDELSE,
+  TILGJENGELIGHET_OPS,
   etikett,
   finnKodeverdi,
 } from "@/data/codelists";
@@ -67,6 +69,7 @@ import {
   unnaHendelser,
   type Klyngekategori,
 } from "@/lib/generalisering";
+import { etikettSynlig, type LabelMode } from "@/lib/etiketter";
 import { kjedeFor } from "@/lib/observasjonskjede";
 import { fremhevedeSynsfelt, relasjonslinjer } from "@/lib/ressursrelasjoner";
 import { tiltakHarKartsymbol } from "@/lib/tegnforklaring";
@@ -204,7 +207,14 @@ interface KartProps {
   tidssteg: Tidssteg;
   fremhevEgenEtat: boolean;
   valgtId: string | null;
-  fokus: { id: string; n: number } | null;
+  /** minZoom gjør at kartet zoomer minst så langt inn, f.eks. for å vise et nytt symbol tydelig. */
+  fokus: { id: string; n: number; minZoom?: number } | null;
+  /** Hvilke faste etikettbokser som vises. Rutenett og fargekode bygg følger kartlaget sitt. */
+  labelMode: LabelMode;
+  /** Endres når et egendefinert symbol byttes, slik at markørene tegnes på nytt. */
+  symbolversjon: unknown;
+  /** Skalerer alle symbolene i kartet. 1 er standard størrelse. */
+  symbolScale: number;
   zoom: number;
   autoGeneralisering: boolean;
   /** Plasseringsmodus: kartklikk gir posisjon til registreringsskjemaet i stedet for å velge objekter. */
@@ -236,6 +246,9 @@ export default function Kart({
   fremhevEgenEtat,
   valgtId,
   fokus,
+  labelMode,
+  symbolversjon,
+  symbolScale,
   zoom,
   autoGeneralisering,
   plassering,
@@ -321,6 +334,10 @@ export default function Kart({
       utkastlag.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    beholder.current?.style.setProperty("--symbolskala", String(symbolScale));
+  }, [symbolScale]);
 
   const iSpotlight = spotlight !== null;
   useEffect(() => {
@@ -432,7 +449,10 @@ export default function Kart({
       const tak = utstrekning < 40 ? 16 : 18;
       const passer = Math.min(map.getBoundsZoom(grenser, false, L.point(140, 140)), tak);
       /* Valgt objekt skal vises som seg selv, ikke skjult eller i en klynge. */
-      const minst = auto.current && oppføring ? minsteZoomFor(oppføring) : 0;
+      const minst = Math.max(
+        auto.current && oppføring ? minsteZoomFor(oppføring) : 0,
+        fokus.minZoom ?? 0,
+      );
       if (passer >= minst) {
         map.flyToBounds(grenser, { padding: [70, 70], maxZoom: tak, duration: 0.8 });
         return;
@@ -478,6 +498,9 @@ export default function Kart({
       ]),
     ]);
     const skjult = (id: string, skjulesPåNivået: boolean) => skjulesPåNivået && !alltid.has(id);
+
+    /* Faste etikettbokser følger etikettmodusen; svevetekstene finnes uansett. */
+    const visEtikett = (id: string) => etikettSynlig(labelMode, id === valgtId);
 
     const stiler = getComputedStyle(document.documentElement);
     const farge = (variabel: string) => stiler.getPropertyValue(variabel).trim();
@@ -633,11 +656,13 @@ export default function Kart({
     };
 
     const tidsmerke = (
+      id: string,
       geometri: GeoJSON.Geometry,
       timer: number | null | "nå",
       tekst: string,
       kantfarge: string,
     ) => {
+      if (!visEtikett(id)) return;
       const sted = etikettsted(geometri, timer);
       merke(sted.posisjon, tekst, "gh-tid", sted.anker, kantfarge);
     };
@@ -666,7 +691,7 @@ export default function Kart({
             tilLeaflet(prognosestil(synlighet, stil.variabel, stil.vekt + 0.5)),
             `${tittelFor(id)} (${tid})`,
           );
-          tidsmerke(f.flate, timer, `${navn} ${tid}`, linjefarge);
+          tidsmerke(id, f.flate, timer, `${navn} ${tid}`, linjefarge);
         }
         const id = område.identifikasjon.lokalId;
         const forenklet = skjult(id, oversikt);
@@ -681,7 +706,7 @@ export default function Kart({
           { styrke: nåStyrke },
         );
         if (visNåEtiketter && !forenklet && område.scenario.length > 0)
-          tidsmerke(område.flate, "nå", `${navn} · Nå`, linjefarge);
+          tidsmerke(id, område.flate, "nå", `${navn} · Nå`, linjefarge);
       }
     };
 
@@ -726,6 +751,7 @@ export default function Kart({
         flateEllerLinje(id, skadested.sted, stil, tittelFor(id), { styrke: nåStyrke });
         if (visNåEtiketter && skadested.framskriving.length > 0) {
           tidsmerke(
+            id,
             skadested.sted,
             "nå",
             `${register.get(id)?.tittel ?? "Skadested"} · Nå`,
@@ -754,7 +780,7 @@ export default function Kart({
           }).addTo(gruppe);
         }
         flateEllerLinje(id, f.sted, stil, `${tittelFor(id)} (${tid})`);
-        tidsmerke(f.sted, timer, `${navn} ${tid}`, linjefarge);
+        tidsmerke(id, f.sted, timer, `${navn} ${tid}`, linjefarge);
       }
     }
 
@@ -969,7 +995,10 @@ export default function Kart({
         const id = ressurs.identifikasjon.lokalId;
         const fri = ressurs.hendelseId === null;
         const posisjon = tilLatLng(ressurs.posisjon.coordinates);
-        const tittel = `${tittelFor(id)}${fri ? " (fri ressurs)" : ""}`;
+        const tittel = `${tittelFor(id)}${fri ? " (fri ressurs)" : ""} · OPS: ${etikett(
+          TILGJENGELIGHET_OPS,
+          ressurs.tilgjengelighetOps,
+        ).toLowerCase()} · IL: ${etikett(TILGJENGELIGHET_HENDELSE, ressurs.tilgjengelighetHendelse).toLowerCase()}`;
         if (skjult(id, oversikt)) {
           if (fri) symbol(id, posisjon, `<div class="gh-fripunkt"></div>`, tittel, { z: 50 });
           continue;
@@ -985,14 +1014,16 @@ export default function Kart({
             size: 34,
             bakgrunn: etatbakgrunn(ressurs.aktør),
           }) +
-            `<div class="gh-under gh-ressurs ${fri ? "gh-fri" : ""}" style="--f:var(${AKTØRFARGE[ressurs.aktør]})">` +
-            `<i class="gh-prikk" style="--p:var(${TILGJENGELIGHETSFARGE[ressurs.tilgjengelighetOps]})"></i>` +
-            `<i class="gh-prikk" style="--p:var(${TILGJENGELIGHETSFARGE[ressurs.tilgjengelighetHendelse]})"></i>` +
-            `<b>${esc(ressurs.ressursID)}</b>` +
-            (antallOmBord > 0
-              ? `<span class="gh-ombord">${PERSONIKON}${antallOmBord}</span>`
-              : "") +
-            `</div>`,
+            (visEtikett(id)
+              ? `<div class="gh-under gh-ressurs ${fri ? "gh-fri" : ""}" style="--f:var(${AKTØRFARGE[ressurs.aktør]})">` +
+                `<i class="gh-prikk" style="--p:var(${TILGJENGELIGHETSFARGE[ressurs.tilgjengelighetOps]})"></i>` +
+                `<i class="gh-prikk" style="--p:var(${TILGJENGELIGHETSFARGE[ressurs.tilgjengelighetHendelse]})"></i>` +
+                `<b>${esc(ressurs.ressursID)}</b>` +
+                (antallOmBord > 0
+                  ? `<span class="gh-ombord">${PERSONIKON}${antallOmBord}</span>`
+                  : "") +
+                `</div>`
+              : ""),
           antallOmBord > 0 ? `${tittel} · ${antallOmBord} personell om bord` : tittel,
           { ...etatsymbol(ressurs.aktør), z: 500 },
         );
@@ -1175,12 +1206,13 @@ export default function Kart({
           },
         ).addTo(gruppe);
         const topp = map.containerPointToLatLng([(vest + øst) / 2, nord]);
-        merke(
-          [topp.lat, topp.lng],
-          `Sammensatt hendelse · ${punkter.length} hendelser`,
-          "",
-          "over",
-        );
+        if (visEtikett(sammensatt.identifikasjon.lokalId))
+          merke(
+            [topp.lat, topp.lng],
+            `Sammensatt hendelse · ${punkter.length} hendelser`,
+            "",
+            "over",
+          );
       }
     }
 
@@ -1205,7 +1237,11 @@ export default function Kart({
           ? `/prioritet: ${etikett(PRIORITET_HENDELSE, vurdering.prioritet).toLowerCase()} · /kompleksitet: ${etikett(KOMPLEKSITET, vurdering.kompleksitet).toLowerCase()}`
           : `${VURDERINGSNAVN[perspektiv]}: prioritet ${etikett(PRIORITET_HENDELSE, vurdering.prioritet).toLowerCase()}, ${etikett(KOMPLEKSITET, vurdering.kompleksitet).toLowerCase()}`;
       const forskyvning = hendelseforskyvning.get(id) ?? { dx: 0, dy: 0 };
-      const navn = `<div class="gh-etikett ${øvelse}">${esc(hendelse.betegnelse ?? "")}</div>`;
+      /* Uten fast etikett beholder en øvelse det korte merket: øvelser skal alltid varsles tydelig. */
+      const kortØvelse = hendelse.øvelse ? `<div class="gh-etikett gh-ovelse">ØVELSE</div>` : "";
+      const navn = visEtikett(id)
+        ? `<div class="gh-etikett ${øvelse}">${esc(hendelse.betegnelse ?? "")}</div>`
+        : kortØvelse;
 
       /* På oversiktsnivå får hendelsen en teller; står hendelsene tett, vises den kompakt uten navn. */
       let under = navn;
@@ -1220,8 +1256,7 @@ export default function Kart({
           : tett
             ? `<div class="gh-teller"><i class="gh-form-firkant"></i>${tall.tiltak}<i class="gh-form-sirkel"></i>${tall.ressurser}</div>`
             : `<div class="gh-teller">${esc(oppsummering)}</div>`;
-        const kortnavn = hendelse.øvelse ? `<div class="gh-etikett gh-ovelse">ØVELSE</div>` : "";
-        under = `${tett ? kortnavn : navn}${teller}`;
+        under = `${tett ? kortØvelse : navn}${teller}`;
       }
 
       const tittel = `${tittelFor(id)} · ${vurderingstekst}${
@@ -1324,6 +1359,8 @@ export default function Kart({
     autoGeneralisering,
     spotlight,
     xray,
+    labelMode,
+    symbolversjon,
   ]);
 
   return (

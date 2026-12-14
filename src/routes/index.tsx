@@ -12,6 +12,7 @@ import {
 import { ClientOnly, createFileRoute } from "@tanstack/react-router";
 import type { Map as Leafletkart } from "leaflet";
 import {
+  Brush,
   ChevronUp,
   PanelLeftClose,
   PanelLeftOpen,
@@ -23,6 +24,9 @@ import {
 import { toast } from "sonner";
 
 import { SchemaModelExplorer } from "@/components/SchemaModelExplorer";
+import { SymbolAdminModal } from "@/components/SymbolAdminModal";
+import { SymbolRegistryProvider, useSymbolRegistry } from "@/context/SymbolRegistryContext";
+import { STANDARD_LABEL_MODE, type LabelMode } from "@/lib/etiketter";
 import { WindParticleCanvas } from "@/components/WindParticleCanvas";
 import { Værpanel } from "@/components/vaer/Vaerpanel";
 import { useVær } from "@/hooks/useVaer";
@@ -104,17 +108,22 @@ function Situasjonsbilde() {
   const [valgtId, setValgtId] = useState<string | null>(null);
   const register = useMemo(() => byggRegister(scenario), [scenario]);
   return (
-    <SchemaExplorerProvider scenario={scenario} register={register} selectedId={valgtId}>
-      <Løsning
-        scenario={scenario}
-        setScenario={setScenario}
-        register={register}
-        valgtId={valgtId}
-        setValgtId={setValgtId}
-      />
-    </SchemaExplorerProvider>
+    <SymbolRegistryProvider>
+      <SchemaExplorerProvider scenario={scenario} register={register} selectedId={valgtId}>
+        <Løsning
+          scenario={scenario}
+          setScenario={setScenario}
+          register={register}
+          valgtId={valgtId}
+          setValgtId={setValgtId}
+        />
+      </SchemaExplorerProvider>
+    </SymbolRegistryProvider>
   );
 }
+
+/** «Se i kartet» fra Symbol-admin zoomer minst så langt inn. */
+const SYMBOL_MIN_ZOOM = 15;
 
 const PAKKENØKKEL = ["Hendelser", "Hendelsesrelatert", "Ressurser", "Tiltak", "Kontekst"] as const;
 
@@ -140,7 +149,10 @@ function Løsning({
   const [lag, setLag] = useState<Lagvalg>(ALLE_LAG_PÅ);
   const [bakgrunn, setBakgrunn] = useState<BakgrunnId>("graatone");
   const [aktivHendelseId, setAktivHendelseId] = useState<string | null>(null);
-  const [fokus, setFokus] = useState<{ id: string; n: number } | null>(null);
+  const [fokus, setFokus] = useState<{ id: string; n: number; minZoom?: number } | null>(null);
+  const [labelMode, setLabelMode] = useState<LabelMode>(STANDARD_LABEL_MODE);
+  const [symbolAdminÅpen, setSymbolAdminÅpen] = useState(false);
+  const { customSymbols, customCount, symbolScale } = useSymbolRegistry();
   const [panelÅpent, setPanelÅpent] = useState(true);
   const [tidssteg, setTidssteg] = useState<Tidssteg>("nå");
   const [spiller, setSpiller] = useState(false);
@@ -218,6 +230,13 @@ function Løsning({
     }
     velg(id);
     setFokus((forrige) => ({ id, n: (forrige?.n ?? 0) + 1 }));
+  };
+
+  /* Fra Symbol-admin: vinduet lukkes og kartet zoomer inn til objektet som bruker symbolet. */
+  const seSymbolIKartet = (id: string) => {
+    setSymbolAdminÅpen(false);
+    velgOgFokuser(id);
+    setFokus((forrige) => ({ id, n: (forrige?.n ?? 0) + 1, minZoom: SYMBOL_MIN_ZOOM }));
   };
 
   /* Et nyregistrert objekt velges først når scenarioet, og dermed registeret, inneholder det. */
@@ -379,6 +398,12 @@ function Løsning({
         vær={{ panelÅpent: vær.panelÅpent, sammendrag: værsammendrag, onVeksle: vær.vekslePanel }}
       />
       <Registreringsdialog reg={registrering} scenario={scenario} />
+      <SymbolAdminModal
+        åpen={symbolAdminÅpen}
+        onÅpen={setSymbolAdminÅpen}
+        register={register}
+        onSeIKartet={seSymbolIKartet}
+      />
       {xrayMode && <div className="gh-xray-kant" aria-hidden />}
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 overflow-hidden" inert={modelViewMode === "fullscreen"}>
@@ -392,6 +417,8 @@ function Løsning({
               antallAvvik={antallAvvik}
               zoom={zoom}
               autoGeneralisering={autoGeneralisering}
+              labelMode={labelMode}
+              onLabelMode={setLabelMode}
               onFokus={velgOgFokuser}
               onLag={(id, på) => setLag((forrige) => ({ ...forrige, [id]: på }))}
               onTilordne={tilordneRessurs}
@@ -418,6 +445,9 @@ function Løsning({
                   fremhevEgenEtat={fremhevEgenEtat}
                   valgtId={valgtId}
                   fokus={fokus}
+                  labelMode={labelMode}
+                  symbolversjon={customSymbols}
+                  symbolScale={symbolScale}
                   zoom={zoom}
                   autoGeneralisering={autoGeneralisering}
                   plassering={
@@ -520,11 +550,36 @@ function Løsning({
                         </button>
                       ))}
                     </div>
-                    <Tegnforklaring scenario={scenario} />
+                    <Tegnforklaring
+                      scenario={scenario}
+                      onSymbolAdmin={() => setSymbolAdminÅpen(true)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setSymbolAdminÅpen(true)}
+                      className={kartknapp}
+                    >
+                      <Brush className="size-4" aria-hidden />
+                      Symbol-admin
+                      {customCount > 0 && (
+                        <span
+                          aria-label={`${customCount} egendefinerte symboler`}
+                          className="rounded-full bg-(--spot) px-1.5 text-[10px] font-bold leading-4 text-varsel-svart"
+                        >
+                          {customCount}
+                        </span>
+                      )}
+                    </button>
                     <Skjemamerknader />
                   </div>
                 )}
-                <Zoomstatus zoom={zoom} auto={autoGeneralisering} onAuto={setAutoGeneralisering} />
+                <Zoomstatus
+                  zoom={zoom}
+                  auto={autoGeneralisering}
+                  onAuto={setAutoGeneralisering}
+                  labelMode={labelMode}
+                  onLabelMode={setLabelMode}
+                />
               </div>
               {(vær.panelÅpent || !panelÅpent) && (
                 <div className="flex max-h-full min-h-0 flex-col items-end gap-2 @max-[860px]:items-start">

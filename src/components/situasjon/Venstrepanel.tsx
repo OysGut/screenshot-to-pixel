@@ -2,7 +2,9 @@ import type { ReactNode } from "react";
 import { SchemaSpotlight } from "@/components/SchemaSpotlight";
 import { CheckCircle2, ChevronRight, Grid3x3, Layers, TriangleAlert } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
+import { LABEL_MODES, type LabelMode } from "@/lib/etiketter";
 import { lagmerknad } from "@/lib/generalisering";
+import { Etikettbryter } from "./Zoomstatus";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   KARTLAG,
@@ -29,6 +31,8 @@ interface VenstrepanelProps {
   antallAvvik: number;
   zoom: number;
   autoGeneralisering: boolean;
+  labelMode: LabelMode;
+  onLabelMode: (modus: LabelMode) => void;
   onFokus: (id: string) => void;
   onLag: (id: LagId, på: boolean) => void;
   onTilordne: (ressursId: string, hendelseId: string) => void;
@@ -80,6 +84,8 @@ export function Venstrepanel({
   antallAvvik,
   zoom,
   autoGeneralisering,
+  labelMode,
+  onLabelMode,
   onFokus,
   onLag,
   onTilordne,
@@ -213,6 +219,19 @@ export function Venstrepanel({
           tittel="Kartlag"
           antall={`${lagPå} av ${KARTLAG.length} på`}
         >
+          <div className="mx-3 mb-2 flex items-center justify-between gap-3 rounded-sm border border-border bg-card px-3 py-2">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-foreground">Etiketter</p>
+              <p className="mt-0.5 text-[10.5px] italic leading-snug text-muted-foreground">
+                {LABEL_MODES.find((m) => m.id === labelMode)?.navn}
+              </p>
+            </div>
+            <Etikettbryter
+              labelMode={labelMode}
+              onLabelMode={onLabelMode}
+              navn="Etiketter i kartet (Kartlag)"
+            />
+          </div>
           <ul className="mx-3 divide-y divide-border rounded-sm border border-border bg-card">
             {KARTLAG.map((kartlag) => {
               const merknad = lag[kartlag.id]

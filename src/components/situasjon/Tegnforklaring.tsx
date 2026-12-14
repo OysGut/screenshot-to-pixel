@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { BookOpen } from "lucide-react";
+import { useMemo, useState } from "react";
+import { BookOpen, Brush } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Kartstil } from "@/lib/kartstiler";
@@ -79,12 +79,20 @@ function Filliste({ tittel, filer, åpen = false }: { tittel: string; filer: rea
   );
 }
 
-export function Tegnforklaring({ scenario }: { scenario: Scenario }) {
+export function Tegnforklaring({
+  scenario,
+  onSymbolAdmin,
+}: {
+  scenario: Scenario;
+  /** Snarvei: lukker tegnforklaringen og åpner Symbol-admin. */
+  onSymbolAdmin: () => void;
+}) {
+  const [åpen, setÅpen] = useState(false);
   const aktive = useMemo(() => aktivTegnforklaring(scenario), [scenario]);
   const { antallFiler, antallValgt, forkastet, koblet, ukoblet } = SYMBOLSTATISTIKK;
 
   return (
-    <Dialog>
+    <Dialog open={åpen} onOpenChange={setÅpen}>
       <DialogTrigger asChild>
         <button
           type="button"
@@ -98,7 +106,18 @@ export function Tegnforklaring({ scenario }: { scenario: Scenario }) {
         <DialogHeader>
           <DialogTitle>Tegnforklaring</DialogTitle>
           <DialogDescription>
-            Kartsymbolene for «Geografiske hendelser», hentet fra SVG-filene i symbolmappen.
+            Kartsymbolene for «Geografiske hendelser», hentet fra SVG-filene i symbolmappen.{" "}
+            <button
+              type="button"
+              onClick={() => {
+                setÅpen(false);
+                onSymbolAdmin();
+              }}
+              className="inline-flex items-center gap-1 font-semibold text-foreground underline decoration-dotted underline-offset-2 hover:decoration-solid focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <Brush className="size-3.5" aria-hidden />
+              Bytt symboler i Symbol-admin
+            </button>
           </DialogDescription>
         </DialogHeader>
 

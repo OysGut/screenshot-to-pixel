@@ -1,4 +1,4 @@
-import { createElement, type CSSProperties, type ReactElement } from "react";
+import { createElement, useSyncExternalStore, type CSSProperties, type ReactElement } from "react";
 import {
   Ban,
   Building2,
@@ -32,6 +32,7 @@ import {
 
 import { KODELISTER, type Kodelistenavn } from "@/data/codelists";
 import { SYMBOLFILER } from "@/data/symbolfiler";
+import { symbolKey, symbolregister } from "@/lib/symbolregister";
 import type {
   Aktør,
   Hendelse,
@@ -444,7 +445,13 @@ export const SYMBOLOPPFØRINGER: readonly Symboloppføring[] = [
 ];
 
 /** Flere kodelister har like koder (f.eks. «flom» og «CBRNE»), derfor inngår kodelisten i nøkkelen. */
-const nøkkel = (kategori: Symbolkategori, kodeliste: string, kode: string) => `${kategori}/${kodeliste}/${kode}`;
+const nøkkel = symbolKey;
+
+/** Nøkkelen en egendefinert SVG lagres under for denne oppføringen. */
+export const codeKeyFor = (o: Pick<Symboloppføring, "kategori" | "kodeliste" | "kode">) =>
+  symbolKey(o.kategori, o.kodeliste, o.kode);
+
+export const erKjentCodeKey = (codeKey: string) => OPPSLAG.has(codeKey);
 
 const OPPSLAG = new Map(SYMBOLOPPFØRINGER.map((o) => [nøkkel(o.kategori, o.kodeliste, o.kode), o]));
 
@@ -597,11 +604,20 @@ export function SchemaSymbol({
   ...symbolnøkkel
 }: SchemaSymbolProps): ReactElement {
   const symbol = finnSymbol(symbolnøkkel);
+  /* Lageret leses likt på tjener og klient: egendefinerte symboler lastes først etter hydrering. */
+  const { customSymbols } = useSyncExternalStore(
+    symbolregister.abonner,
+    symbolregister.les,
+    symbolregister.les,
+  );
   const linjevariant = linje && symbol.linjefil !== null;
-  const symbolfil = linjevariant ? symbol.linjefil : symbol.fil;
+  /* En egendefinert SVG erstatter symbolet i samme ramme; linjevarianten har sin egen fil. */
+  const egen = linjevariant ? undefined : customSymbols[codeKeyFor(symbol)];
+  const symbolfil = egen ? egen.fileName : linjevariant ? symbol.linjefil : symbol.fil;
   const ramme = symbolfil ? null : (VINNERE.get(RAMME[symbol.kategori] ?? "")?.fil ?? null);
   const form = linjevariant ? "skive" : symbol.form;
   const bilde = symbolfil ?? ramme;
+  const bildesti = egen ? egen.dataUrl : bilde ? symbolsti(bilde) : null;
   const reservekant = !symbolfil && !ramme ? "var(--symbol-strek)" : undefined;
   const ytterkant = kant ?? reservekant;
 
@@ -619,10 +635,11 @@ export function SchemaSymbol({
       role: "img",
       "aria-label": symbol.etikett,
       "data-symbol": symbolfil ?? "reserveikon",
+      ...(egen ? { "data-egendefinert": "" } : {}),
     },
     ytterkant ? createElement("span", { className: "gh-sym-kant" }) : null,
     form === "ingen" ? null : createElement("span", { className: "gh-sym-bak" }),
-    bilde ? createElement("img", { src: symbolsti(bilde), alt: "", draggable: false }) : null,
+    bildesti ? createElement("img", { src: bildesti, alt: "", draggable: false }) : null,
     symbolfil ? null : createElement(symbol.ikon, { className: "gh-sym-ikon", strokeWidth: 2.4, "aria-hidden": true }),
   );
 }
