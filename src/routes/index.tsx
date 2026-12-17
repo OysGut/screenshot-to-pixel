@@ -352,6 +352,8 @@ function Løsning({
   const velg = (id: string) => {
     const oppføring = register.get(id);
     if (!oppføring) return;
+    /* Et vanlig valg avslutter scenario-hoppet; `visSymbolobjekt` setter det på nytt etterpå. */
+    setSymbolhopp(null);
     setValgtId(id);
     setPanelÅpent(true);
     if (erHendelse(id)) setAktivHendelseId(id);
