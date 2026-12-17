@@ -2,15 +2,24 @@ import type { CSSProperties, ReactNode } from "react";
 import { KOMPLEKSITET, PRIORITET_HENDELSE, etikett } from "@/data/codelists";
 import { PRIORITETSFARGE, VURDERINGSNAVN, type Perspektiv, type Vurdering } from "@/lib/situasjonsbilde";
 
-export const fargevariabel = (variabel: string) => ({ "--f": `var(${variabel})` }) as CSSProperties;
+/**
+ * Fargen til et merke: `--f` er fargen selv, `--fb` kantfargen og `--fk` ytterkanten rundt en
+ * fargeprikk. De to siste er lyse for sorte etatsfarger, som ellers forsvinner mot mørke paneler.
+ */
+export const fargevariabel = (variabel: string) =>
+  ({
+    "--f": `var(${variabel})`,
+    "--fb": `var(${variabel}-kant, var(${variabel}))`,
+    "--fk": `var(${variabel}-kant, transparent)`,
+  }) as CSSProperties;
 
 export function Merke({ variabel, children }: { variabel: string; children: ReactNode }) {
   return (
     <span
       style={fargevariabel(variabel)}
-      className="inline-flex items-center gap-1.5 rounded-sm border border-(--f) px-1.5 py-0.5 text-[11px] font-semibold leading-none text-foreground"
+      className="inline-flex items-center gap-1.5 rounded-sm border border-(--fb) px-1.5 py-0.5 text-[11px] font-semibold leading-none text-foreground"
     >
-      <span className="size-2 rounded-full bg-(--f)" />
+      <span className="size-2 rounded-full bg-(--f) gh-fargekant" />
       {children}
     </span>
   );

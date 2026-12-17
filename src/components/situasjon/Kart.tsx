@@ -15,7 +15,7 @@ import {
   etikett,
   finnKodeverdi,
 } from "@/data/codelists";
-import { SCENARIOTID } from "@/data/ringerikeScenario";
+import { SCENARIOTID } from "@/data/scenarios/hjelpere";
 import { PAKKEFARGE, finnEntitet } from "@/data/schemaGraph";
 import { røntgenetikett } from "@/lib/nabolag";
 import {
@@ -546,7 +546,10 @@ export default function Kart({
     const visEtikett = (id: string) => etikettSynlig(labelMode, id === valgtId);
 
     const stiler = getComputedStyle(document.documentElement);
-    const farge = (variabel: string) => stiler.getPropertyValue(variabel).trim();
+    /* Sorte etatsfarger har en lys kantfarge som brukes på mørkt kart, der sort ikke synes. */
+    const farge = (variabel: string) =>
+      (mørktKart && stiler.getPropertyValue(`${variabel}-kant`).trim()) ||
+      stiler.getPropertyValue(variabel).trim();
     const fremhever = fremhevEgenEtat && perspektiv !== "felles";
     const dempet = (aktør: Aktør) => fremhever && aktør !== perspektiv;
     const egen = (aktør: Aktør) => fremhever && aktør === perspektiv;
@@ -1072,7 +1075,7 @@ export default function Kart({
             bakgrunn: etatbakgrunn(ressurs.aktør),
           }) +
             (visEtikett(id)
-              ? `<div class="gh-under gh-ressurs ${fri ? "gh-fri" : ""}" style="--f:var(${AKTØRFARGE[ressurs.aktør]})">` +
+              ? `<div class="gh-under gh-ressurs ${fri ? "gh-fri" : ""}" style="--f:var(${AKTØRFARGE[ressurs.aktør]});--fb:var(${AKTØRFARGE[ressurs.aktør]}-kant, var(${AKTØRFARGE[ressurs.aktør]}))">` +
                 `<i class="gh-prikk" style="--p:var(${TILGJENGELIGHETSFARGE[ressurs.tilgjengelighetOps]})"></i>` +
                 `<i class="gh-prikk" style="--p:var(${TILGJENGELIGHETSFARGE[ressurs.tilgjengelighetHendelse]})"></i>` +
                 `<b>${esc(ressurs.ressursID)}</b>` +
@@ -1424,6 +1427,7 @@ export default function Kart({
     xray,
     labelMode,
     symbolversjon,
+    mørktKart,
   ]);
 
   return (
@@ -1431,7 +1435,7 @@ export default function Kart({
       ref={beholder}
       className="h-full w-full"
       role="application"
-      aria-label="Kart over Ringerike"
+      aria-label="Kart over situasjonsbildet"
     />
   );
 }

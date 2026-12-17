@@ -77,6 +77,8 @@
   --color-etat-brann: var(--etat-brann);
   --color-etat-helse: var(--etat-helse);
   --color-etat-hrs: var(--etat-hrs);
+  --color-etat-tekst: var(--etat-tekst);
+  --color-ok: var(--ok);
   --color-admin: var(--admin);
   --color-prio-hoy: var(--prio-hoy);
   --color-prio-middels: var(--prio-middels);
@@ -132,17 +134,30 @@
   --varsel: oklch(0.88 0.18 95);
   --varsel-svart: oklch(0.16 0.01 95);
 
-  /* Etatfarger */
-  --etat-politi: oklch(0.7 0.16 255);
-  --etat-brann: oklch(0.66 0.22 28);
-  --etat-helse: oklch(0.8 0.18 145);
-  --etat-hrs: oklch(0.78 0.16 60);
-  --etat-forsvar: oklch(0.64 0.1 130);
-  --etat-sivilforsvar: oklch(0.76 0.12 200);
-  --etat-industrivern: oklch(0.84 0.13 100);
-  --etat-frivillige: oklch(0.72 0.17 350);
-  --etat-offentlige: oklch(0.8 0.03 250);
-  --etat-andre: oklch(0.62 0.02 250);
+  /* Etatfarger: de seks hovedfargene fra fargeguiden. Aktørene under «Andre» er sorte. */
+  --etat-politi: #75aed2;
+  --etat-brann: #df545f;
+  --etat-helse: #f9c63f;
+  --etat-hrs: #0ea5e9;
+  --etat-forsvar: #8fad61;
+  --etat-sivilforsvar: #f5a352;
+  --etat-industrivern: #000000;
+  --etat-frivillige: #000000;
+  --etat-offentlige: #000000;
+  --etat-andre: #000000;
+  /* Sort forsvinner mot mørke paneler og mørkt kart; der tegnes denne lyse ytterkanten. */
+  --etat-industrivern-kant: #94a3b8;
+  --etat-frivillige-kant: #94a3b8;
+  --etat-offentlige-kant: #94a3b8;
+  --etat-andre-kant: #94a3b8;
+  /* Symbolbakgrunnen tones med skifer i stedet for sort, så de sorte strekene i symbolet synes. */
+  --etat-industrivern-ton: #64748b;
+  --etat-frivillige-ton: #64748b;
+  --etat-offentlige-ton: #64748b;
+  --etat-andre-ton: #64748b;
+  /* Tekst på flater fylt med en etatsfarge. */
+  --etat-tekst: #0f172a;
+  --ok: var(--tilgj-ledig);
 
   /* Prioritet og tilgjengelighet */
   --prio-hoy: oklch(0.66 0.23 27);
@@ -621,7 +636,7 @@
   gap: 4px;
   background: oklch(0.2 0.017 250);
   color: oklch(0.98 0 0);
-  border: 2px solid var(--f);
+  border: 2px solid var(--fb, var(--f));
   border-radius: 3px;
   padding: 2px 4px;
   font-family: var(--font-mono);
@@ -1870,4 +1885,9 @@
 
 .gh-hendelsesbanner[data-prioritet="høy"] .gh-hendelsespille {
   color: white;
+}
+
+/* Lys ytterkant rundt fargeprikker der fargen er sort (aktørene under «Andre»). */
+.gh-fargekant {
+  box-shadow: 0 0 0 1.5px var(--fk, transparent);
 }

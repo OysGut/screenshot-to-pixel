@@ -161,7 +161,7 @@ export function Lagrefelt({ mangler, knapp, onLagre }: LagrefeltProps) {
     <div className="flex items-start gap-4 border-t border-border pt-3">
       <div className="min-w-0 flex-1 text-[12px]">
         {klar ? (
-          <p className="flex items-center gap-1.5 font-semibold text-etat-helse">
+          <p className="flex items-center gap-1.5 font-semibold text-ok">
             <CheckCircle2 className="size-4" aria-hidden />
             Alle påkrevde felt og restriksjoner er oppfylt.
           </p>

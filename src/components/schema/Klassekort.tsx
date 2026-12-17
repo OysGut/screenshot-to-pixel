@@ -322,7 +322,7 @@ export function Klassekort({
           {antall !== null && (
             <span
               data-testid={`antall-${entitet.id}`}
-              title={`${antall} forekomster i Ringerike-scenariet`}
+              title={`${antall} forekomster i det aktive scenariet`}
               className="rounded-full border border-(--pk)/50 bg-(--pk)/15 px-1.5 font-mono text-[9.5px] font-semibold leading-4 text-foreground"
             >
               {antall} i kartet

@@ -1,4 +1,4 @@
-import { SCENARIOTID } from "@/data/ringerikeScenario";
+import { SCENARIOTID } from "@/data/scenarios/hjelpere";
 import {
   brukAv,
   finnAttributt,

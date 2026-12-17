@@ -201,7 +201,15 @@ function Innlogging({ onNullstill }: { onNullstill: () => void }) {
   );
 }
 
-function Scenariofane({ logg, onNullstill }: { logg: Endringslogg; onNullstill: () => void }) {
+function Scenariofane({
+  logg,
+  scenarionavn,
+  onNullstill,
+}: {
+  logg: Endringslogg;
+  scenarionavn: string;
+  onNullstill: () => void;
+}) {
   const linjer: readonly [string, number][] = [
     ["Tillagte hendelser", logg.nyeHendelser],
     ["Tillagte tiltakslokasjoner", logg.nyeTiltakslokasjoner],
@@ -218,7 +226,7 @@ function Scenariofane({ logg, onNullstill }: { logg: Endringslogg; onNullstill: 
           Endringslogg for gjeldende økt
         </h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          Sammenlignet med det opprinnelige Ringerike-scenariet. Endringene finnes bare i denne
+          Sammenlignet med utgangspunktet for «{scenarionavn}». Endringene finnes bare i denne
           nettleserfanen og forsvinner også når siden lastes på nytt.
         </p>
         <dl className="mt-3 divide-y divide-border rounded-md border border-border bg-card">
@@ -243,7 +251,7 @@ function Scenariofane({ logg, onNullstill }: { logg: Endringslogg; onNullstill: 
           className="mt-4 inline-flex items-center gap-2 rounded-sm border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground hover:border-primary focus-visible:outline-2 focus-visible:outline-ring"
         >
           <RotateCcw className="size-4" aria-hidden />
-          Nullstill scenario til opprinnelig Ringerike-tilstand
+          Nullstill «{scenarionavn}» til utgangspunktet
         </Nullstillknapp>
       </section>
     </div>
@@ -260,6 +268,8 @@ interface AdminModalProps {
   /** Lukker vinduet og viser objektet i kartet. */
   onSeIKartet: (id: string) => void;
   onNullstill: () => void;
+  /** Kortnavnet på det aktive scenariosettet; det er dette nullstillingen gjelder. */
+  scenarionavn: string;
 }
 
 /** Innlogging, Symbol-admin og nullstilling av scenariet samlet på ett diskré sted. */
@@ -272,6 +282,7 @@ export function AdminModal({
   logg,
   onSeIKartet,
   onNullstill,
+  scenarionavn,
 }: AdminModalProps) {
   const { klar, bruker, erAdmin, loggUt } = useAuth();
 
@@ -340,7 +351,7 @@ export function AdminModal({
             {fane === "symboler" ? (
               <SymbolAdmin kanEndre={erAdmin} register={register} onSeIKartet={onSeIKartet} />
             ) : (
-              <Scenariofane logg={logg} onNullstill={onNullstill} />
+              <Scenariofane logg={logg} scenarionavn={scenarionavn} onNullstill={onNullstill} />
             )}
           </>
         )}

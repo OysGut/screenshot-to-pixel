@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { KODELISTER } from "@/data/codelists";
-import { ringerikeScenario } from "@/data/ringerikeScenario";
+import { ringerikeScenario } from "@/data/scenarios/ringerikeScenario";
 import { DUMMYMERKE, dummyHtml, dummydeler, erDummy, medDummy, utenDummy } from "@/lib/dummy";
 import { byggRegister } from "@/lib/situasjonsbilde";
 import { VÆRMODUSER } from "@/services/weatherService";

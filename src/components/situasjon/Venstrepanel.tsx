@@ -23,6 +23,7 @@ import { SchemaSymbol, hendelsesnøkkel } from "@/utils/symbolMapper";
 import { Merke, Vurderingsmerker, fargevariabel, Øvelsesmerke } from "./Merker";
 import { Objektliste } from "./Objektliste";
 import { Ressursliste } from "./Ressursliste";
+import { Scenariostripe, type Scenariovalg } from "./Scenariovelger";
 
 /** Et avsluttet objekt slik arkivlisten viser det. */
 export interface Arkivoppføring {
@@ -33,6 +34,7 @@ export interface Arkivoppføring {
 }
 
 interface VenstrepanelProps {
+  scenariovalg: Scenariovalg;
   /** Det aktive situasjonsbildet, uten arkiverte objekter. */
   scenario: Scenario;
   arkiv: {
@@ -94,6 +96,7 @@ const Seksjonstittel = ({ children }: { children: string }) => (
 );
 
 export function Venstrepanel({
+  scenariovalg,
   scenario,
   arkiv,
   perspektiv,
@@ -131,7 +134,7 @@ export function Venstrepanel({
           onClick={() => onFokus(id)}
           aria-current={aktiv ? "true" : undefined}
           style={fargevariabel(PRIORITETSFARGE[vurdering?.prioritet ?? "ikkeSatt"])}
-          className={`grid w-full grid-cols-[auto_minmax(0,1fr)] gap-3 border-l-4 border-l-(--f) px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+          className={`grid w-full grid-cols-[auto_minmax(0,1fr)] gap-3 border-l-4 border-l-(--fb) px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
             aktiv ? "bg-accent" : "bg-card hover:bg-secondary"
           }`}
         >
@@ -167,6 +170,7 @@ export function Venstrepanel({
       className="flex w-80 shrink-0 flex-col border-r border-border bg-panel"
       aria-label="Hendelser, ressurser, objekter og kartlag"
     >
+      <Scenariostripe {...scenariovalg} />
       <Tabs defaultValue="hendelser" className="flex min-h-0 flex-1 flex-col gap-0">
         <TabsList className="mx-3 mt-3 grid h-9 shrink-0 grid-cols-3 rounded-sm bg-secondary">
           {FANER.map((fane) => (
@@ -411,7 +415,7 @@ export function Venstrepanel({
         <div className="px-3 pb-3 pt-3">
           <div className="flex items-start gap-2 rounded-sm border border-border bg-card px-3 py-2 text-xs">
             {antallAvvik === 0 ? (
-              <CheckCircle2 className="mt-px size-4 shrink-0 text-etat-helse" aria-hidden />
+              <CheckCircle2 className="mt-px size-4 shrink-0 text-ok" aria-hidden />
             ) : (
               <TriangleAlert className="mt-px size-4 shrink-0 text-prio-hoy" aria-hidden />
             )}

@@ -92,10 +92,10 @@ function Brikke({
       title={tittel}
       style={variabel ? fargevariabel(variabel) : undefined}
       className={`inline-flex shrink-0 items-center gap-1 rounded-sm border px-1.5 py-0.5 text-[11px] font-semibold leading-none ${
-        variabel ? "border-(--f) text-foreground" : "border-border text-muted-foreground"
+        variabel ? "border-(--fb) text-foreground" : "border-border text-muted-foreground"
       }`}
     >
-      {variabel && <span className="size-2 shrink-0 rounded-full bg-(--f)" />}
+      {variabel && <span className="size-2 shrink-0 rounded-full bg-(--f) gh-fargekant" />}
       {children}
     </span>
   );
@@ -220,7 +220,7 @@ function Kortinnhold({ treff, perspektiv }: { treff: Treff; perspektiv: Søkekon
           <span className={linje1}>
             <span
               style={fargevariabel(AKTØRFARGE[r.aktør])}
-              className={`rounded-sm border-2 border-(--f) px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground ${treff.fri ? "border-dashed" : ""}`}
+              className={`rounded-sm border-2 border-(--fb) px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground ${treff.fri ? "border-dashed" : ""}`}
             >
               <DummyText text={r.ressursID} />
             </span>

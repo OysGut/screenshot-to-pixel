@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TILGJENGELIGHET_HENDELSE, TILGJENGELIGHET_OPS, finnKodeverdi } from "@/data/codelists";
-import { ringerikeScenario } from "@/data/ringerikeScenario";
+import { ringerikeScenario } from "@/data/scenarios/ringerikeScenario";
 import { fremhevedeSynsfelt, relasjonslinjer, ressursrelasjoner } from "@/lib/ressursrelasjoner";
 import type { Ressurs } from "@/types/geografiskeHendelser";
 import {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ringerikeScenario } from "@/data/ringerikeScenario";
+import { ringerikeScenario } from "@/data/scenarios/ringerikeScenario";
 import {
   dronestatus,
   hendelsesrisiko,

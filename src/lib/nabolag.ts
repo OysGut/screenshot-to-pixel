@@ -1,5 +1,5 @@
 import { HOVEDAKTØR, etikett } from "@/data/codelists";
-import { SCENARIOTID } from "@/data/ringerikeScenario";
+import { SCENARIOTID } from "@/data/scenarios/hjelpere";
 import { finnEntitet, type SchemaEntity, type Skjemamål } from "@/data/schemaGraph";
 import { observasjonerFor, observasjonskilde } from "@/lib/observasjonskjede";
 import { ressursrelasjoner } from "@/lib/ressursrelasjoner";

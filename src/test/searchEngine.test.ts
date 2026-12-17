@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ringerikeScenario } from "@/data/ringerikeScenario";
+import { ringerikeScenario } from "@/data/scenarios/ringerikeScenario";
 import { vindsektorer } from "@/lib/vaerlag";
 import { tørkeserie, værVed } from "@/services/weatherService";
 import type { Ressurs, Scenario } from "@/types/geografiskeHendelser";

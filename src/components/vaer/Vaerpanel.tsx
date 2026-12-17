@@ -41,15 +41,14 @@ import {
 } from "@/services/weatherService";
 import { Nedbørsgraf } from "./Nedborsgraf";
 
-export const DRONE_RESSURSID = "P-DRONE-1 (dummy)";
-export const HELIKOPTER_RESSURSID = "LN-OHE (dummy)";
-
 interface VærpanelProps {
   vær: Værtilstand;
   tidssteg: Tidssteg;
   /** Sårbare objekter som ligger i le for vinden fra aktiv hendelse. */
   iLe: readonly { id: string; tittel: string }[];
   hendelsesnavn: string | null;
+  /** ressursID for scenariets drone i lufta og helikopter; null når scenariet ikke har noen. */
+  luftressurser: { drone: string | null; helikopter: string | null };
   /** Flyr kartet til ressursen med denne ressursID-en. */
   onRessurs: (ressursID: string) => void;
   onVelg: (id: string) => void;
@@ -132,7 +131,16 @@ function Statusrad({
 }
 
 /** Kontrollpanel for værlaget: datakilde, nøkkeltall, kartlag, nedbørsgraf og operative terskler. */
-export function Værpanel({ vær, tidssteg, iLe, hendelsesnavn, onRessurs, onVelg }: VærpanelProps) {
+export function Værpanel({
+  vær,
+  tidssteg,
+  iLe,
+  hendelsesnavn,
+  luftressurser,
+  onRessurs,
+  onVelg,
+}: VærpanelProps) {
+  const { drone: droneId, helikopter: helikopterId } = luftressurser;
   const { xrayMode, openModelAt } = useSchemaExplorer();
   const [sammenlagt, setSammenlagt] = useState(false);
   const { serie } = vær;
@@ -270,7 +278,7 @@ export function Værpanel({ vær, tidssteg, iLe, hendelsesnavn, onRessurs, onVel
                 {vær.laster ? (
                   <p className="flex items-center gap-1.5">
                     <Loader2 className="size-3.5 animate-spin" aria-hidden />
-                    Henter vær for Hønefoss fra Open-Meteo …
+                    Henter vær for {vær.sted.navn} fra Open-Meteo …
                   </p>
                 ) : vær.reserve ? (
                   <p className="flex items-start gap-1.5 text-foreground">
@@ -292,7 +300,7 @@ export function Værpanel({ vær, tidssteg, iLe, hendelsesnavn, onRessurs, onVel
                 ) : (
                   <p className="flex items-center gap-1.5">
                     <span>
-                      Open-Meteo · Hønefoss · hentet kl. {vær.hentet ? klokke(vær.hentet) : "–"} ·
+                      Open-Meteo · {vær.sted.navn} · hentet kl. {vær.hentet ? klokke(vær.hentet) : "–"} ·
                       T+0 er nå, ikke scenariotiden
                     </span>
                     <button
@@ -438,8 +446,8 @@ export function Værpanel({ vær, tidssteg, iLe, hendelsesnavn, onRessurs, onVel
                 )}
                 {vær.lag.nedbør && vær.modus === "live" && !ingenKonturer && (
                   <p className="mt-1.5 text-[10.5px] leading-snug text-muted-foreground">
-                    Konturene er skjematiske: mengden er målt i ett punkt (Hønefoss), ikke i et
-                    felt.
+                    Konturene er skjematiske: mengden er målt i ett punkt ({vær.sted.navn}),
+                    ikke i et felt.
                   </p>
                 )}
               </div>
@@ -455,17 +463,17 @@ export function Værpanel({ vær, tidssteg, iLe, hendelsesnavn, onRessurs, onVel
                 <h3 className={overskrift}>Operativ ressurs- og innsatsstatus</h3>
                 <ul className="-mx-2 mt-0.5">
                   <Statusrad
-                    navn={`Drone (${DRONE_RESSURSID})`}
+                    navn={droneId ? `Drone (${droneId})` : "Drone"}
                     status={drone}
-                    onKlikk={() => onRessurs(DRONE_RESSURSID)}
+                    {...(droneId ? { onKlikk: () => onRessurs(droneId) } : {})}
                   >
                     {" "}
                     · kast {tall(time.vindkast, 1)} m/s
                   </Statusrad>
                   <Statusrad
-                    navn={`Helikopter (${HELIKOPTER_RESSURSID})`}
+                    navn={helikopterId ? `Helikopter (${helikopterId})` : "Helikopter"}
                     status={helikopter}
-                    onKlikk={() => onRessurs(HELIKOPTER_RESSURSID)}
+                    {...(helikopterId ? { onKlikk: () => onRessurs(helikopterId) } : {})}
                   />
                   <Statusrad navn="Hendelsesrisiko" status={risiko}>
                     {iLe.length > 0 && (

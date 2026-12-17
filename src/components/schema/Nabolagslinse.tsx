@@ -277,7 +277,7 @@ export function Nabolagslinse({
           ) : (
             <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
               {forekomster.length} {forekomster.length === 1 ? "forekomst" : "forekomster"} i
-              Ringerike-scenariet.
+              det aktive scenariet.
             </p>
           )}
           {restriksjon && (

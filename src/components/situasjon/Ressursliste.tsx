@@ -20,9 +20,9 @@ function Statusbrikke({
   return (
     <span
       style={fargevariabel(variabel)}
-      className="inline-flex items-center gap-1 rounded-sm border border-(--f) px-1.5 py-0.5 text-[11px] leading-none text-foreground"
+      className="inline-flex items-center gap-1 rounded-sm border border-(--fb) px-1.5 py-0.5 text-[11px] leading-none text-foreground"
     >
-      <span className="size-2 shrink-0 rounded-full bg-(--f)" />
+      <span className="size-2 shrink-0 rounded-full bg-(--f) gh-fargekant" />
       <span className="font-mono font-semibold">{prefiks}:</span>
       {verdi.toLowerCase()}
     </span>
@@ -112,7 +112,7 @@ export function Ressursliste({
             <span className="flex items-center gap-2">
               <span
                 style={fargevariabel(AKTØRFARGE[ressurs.aktør])}
-                className={`rounded-sm border-2 border-(--f) px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground ${fri ? "border-dashed" : ""}`}
+                className={`rounded-sm border-2 border-(--fb) px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground ${fri ? "border-dashed" : ""}`}
               >
                 <DummyText text={ressurs.ressursID} />
               </span>
@@ -120,7 +120,7 @@ export function Ressursliste({
                 style={fargevariabel(AKTØRFARGE[ressurs.aktør])}
                 className="flex min-w-0 items-center gap-1 text-[11px] text-foreground"
               >
-                <span className="size-2 shrink-0 rounded-full bg-(--f)" />
+                <span className="size-2 shrink-0 rounded-full bg-(--f) gh-fargekant" />
                 <span className="truncate">{etikett(AKTØR, ressurs.aktør)}</span>
               </span>
             </span>

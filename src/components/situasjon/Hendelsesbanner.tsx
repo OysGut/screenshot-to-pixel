@@ -74,7 +74,7 @@ export function Hendelsesbanner({ hendelse, perspektiv, onOversikt }: Hendelsesb
       <button
         type="button"
         onClick={onOversikt}
-        title="Fjern valgt hendelse og zoom ut til hele Ringerike"
+        title="Fjern valgt hendelse og zoom ut til hele scenarioområdet"
         className="ml-auto flex shrink-0 items-center gap-1 rounded-sm border border-white/25 px-2 py-1 text-xs font-medium text-white/80 hover:border-white/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
       >
         <X className="size-3.5" aria-hidden />

@@ -584,7 +584,9 @@ export function nøkkelForObjekt(klasse: string, data: object): Symbolnøkkel | 
 /* ───────────── Visning ───────────── */
 
 /** Lys bakgrunn tonet med en farge, f.eks. etatens. Tar navnet på en CSS-variabel. */
-export const tonetBakgrunn = (variabel: string) => `color-mix(in oklch, var(${variabel}) 42%, var(--symbol-bak))`;
+/** Symbolbakgrunn tonet med en farge. En sort farge kan ha en lysere `-ton`, så strekene i symbolet synes. */
+export const tonetBakgrunn = (variabel: string) =>
+  `color-mix(in oklch, var(${variabel}-ton, var(${variabel})) 42%, var(--symbol-bak))`;
 
 const RESERVEFORM: Record<Symbolform, Exclude<ShapeKind, "annet">> = {
   femkant: "femkant",

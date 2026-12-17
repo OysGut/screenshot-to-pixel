@@ -38,7 +38,7 @@ function Tilgjengelighetsboks<K extends TilgjengelighetOps | TilgjengelighetHend
   return (
     <div
       style={fargevariabel(TILGJENGELIGHETSFARGE[verdi])}
-      className="rounded-sm border border-border border-t-4 border-t-(--f) bg-card px-2.5 py-2"
+      className="rounded-sm border border-border border-t-4 border-t-(--fb) bg-card px-2.5 py-2"
     >
       <label htmlFor={felt} className="block text-xs font-semibold leading-snug text-foreground">
         {rolle}

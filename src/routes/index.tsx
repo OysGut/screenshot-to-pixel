@@ -56,12 +56,19 @@ import { Toppfelt } from "@/components/situasjon/Toppfelt";
 import { Venstrepanel } from "@/components/situasjon/Venstrepanel";
 import { Zoomstatus } from "@/components/situasjon/Zoomstatus";
 import { SchemaExplorerProvider, useSchemaExplorer } from "@/context/SchemaExplorerContext";
-import { SCENARIOTID, ringerikeScenario } from "@/data/ringerikeScenario";
+import {
+  SCENARIOTID,
+  STANDARD_SCENARIO,
+  ferskKopi,
+  nedbørssentrumFor,
+  scenariosett,
+  type ScenarioId,
+  type ScenarioSet,
+} from "@/data/scenarios";
 import { PAKKEFARGE } from "@/data/schemaGraph";
 import {
   ALLE_LAG_PÅ,
   BAKGRUNNSKART,
-  RINGERIKE_OVERSIKT,
   alleKoordinater,
   byggRegister,
   type BakgrunnId,
@@ -105,13 +112,13 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Interaktivt kart over hendelser, tiltak, ressurser og kontekst i Ringerike, bygget på applikasjonsskjemaet Geografiske hendelser.",
+          "Interaktivt kart over hendelser, tiltak, ressurser og kontekst i tre norske scenarier, bygget på applikasjonsskjemaet Geografiske hendelser.",
       },
       { property: "og:title", content: "Geografiske hendelser – Felles situasjonsbilde" },
       {
         property: "og:description",
         content:
-          "Interaktivt kart over hendelser, tiltak, ressurser og kontekst i Ringerike, bygget på applikasjonsskjemaet Geografiske hendelser.",
+          "Interaktivt kart over hendelser, tiltak, ressurser og kontekst i tre norske scenarier, bygget på applikasjonsskjemaet Geografiske hendelser.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -125,7 +132,9 @@ const Kartlaster = () => (
 );
 
 function Situasjonsbilde() {
-  const [scenario, setScenario] = useState(ringerikeScenario);
+  const [scenarioId, setScenarioId] = useState<ScenarioId>(STANDARD_SCENARIO);
+  const sett = scenariosett(scenarioId);
+  const [scenario, setScenario] = useState(() => scenariosett(STANDARD_SCENARIO).data);
   const [valgtId, setValgtId] = useState<string | null>(null);
   const register = useMemo(() => byggRegister(scenario), [scenario]);
   return (
@@ -133,6 +142,8 @@ function Situasjonsbilde() {
     <SymbolRegistryProvider>
       <SchemaExplorerProvider scenario={scenario} register={register} selectedId={valgtId}>
         <Løsning
+          sett={sett}
+          onScenarioId={setScenarioId}
           scenario={scenario}
           setScenario={setScenario}
           register={register}
@@ -157,12 +168,17 @@ const kartknapp =
   "flex items-center gap-2 rounded-sm border border-border bg-panel px-3 py-1.5 text-xs font-semibold text-foreground shadow-lg hover:border-primary focus-visible:outline-2 focus-visible:outline-ring";
 
 function Løsning({
+  sett,
+  onScenarioId,
   scenario,
   setScenario,
   register,
   valgtId,
   setValgtId,
 }: {
+  /** Det aktive scenariosettet; `scenario` er arbeidskopien av dataene i det. */
+  sett: ScenarioSet;
+  onScenarioId: (id: ScenarioId) => void;
   scenario: Scenario;
   setScenario: Dispatch<SetStateAction<Scenario>>;
   register: Register;
@@ -209,7 +225,7 @@ function Løsning({
     setAdminfane("symboler");
     setAdminÅpen(true);
   };
-  const logg = useMemo(() => endringslogg(ringerikeScenario, scenario), [scenario]);
+  const logg = useMemo(() => endringslogg(sett.data, scenario), [sett, scenario]);
 
   const livssyklus = {
     onStatus: (id: string, status: Status) => {
@@ -365,6 +381,7 @@ function Løsning({
     scenario: aktivt,
     aktivHendelseId,
     aktør: perspektiv === "felles" ? null : perspektiv,
+    navnerom: sett.navnerom,
     onLagret: (oppdater: (s: Scenario) => Scenario, velgId, kvittering) => {
       setScenario(oppdater);
       setNyttValg(velgId);
@@ -455,10 +472,10 @@ function Løsning({
 
   /* ───────────── Værlag: synkronisert med tidslinjen ───────────── */
 
-  const vær = useVær();
+  const vær = useVær(sett.weatherPlace, sett.defaultWeatherMode);
   const [leafletkart, setLeafletkart] = useState<Leafletkart | null>(null);
   const værtime = værVed(vær.serie, tidssteg);
-  /* Viften tegnes fra aktiv hendelse; uten valg brukes scenariets første hendelse, skogbrannen. */
+  /* Viften tegnes fra aktiv hendelse; uten valg brukes scenariets første hendelse. */
   const viftehendelse = aktivHendelse ?? aktivt.hendelser[0];
   const viftehendelseId = viftehendelse?.identifikasjon.lokalId ?? null;
   const vifteorigo = viftehendelse?.punkt.coordinates;
@@ -489,7 +506,9 @@ function Løsning({
     return {
       sektorer: vær.lag.vifte ? sektorer : [],
       sektormerknad: sårbareILe[0] ? `I le: ${sårbareILe[0].tittel}` : null,
-      isohyeter: vær.lag.nedbør ? isohyeter(mmValgt, vær.periode, vær.kunOverTerskel) : [],
+      isohyeter: vær.lag.nedbør
+        ? isohyeter(mmValgt, vær.periode, vær.kunOverTerskel, nedbørssentrumFor(sett))
+        : [],
       timer: timerFor(tidssteg),
     };
   }, [
@@ -501,7 +520,21 @@ function Løsning({
     sårbareILe,
     mmValgt,
     tidssteg,
+    sett,
   ]);
+  /* Vindtersklene i værpanelet gjelder scenariets egen drone i lufta og eget helikopter. */
+  const luftressurser = useMemo(
+    () => ({
+      drone:
+        aktivt.ressurser.find((r) => r.ressursType === "Drone" && r.dronetype === "droneLuft")
+          ?.ressursID ?? null,
+      helikopter:
+        aktivt.ressurser.find(
+          (r) => r.ressursType === "Transportmiddel" && r.type.startsWith("helikopter"),
+        )?.ressursID ?? null,
+    }),
+    [aktivt.ressurser],
+  );
   const værsammendrag =
     vær.noeLagPå && !vær.laster
       ? {
@@ -567,12 +600,12 @@ function Løsning({
     leafletkart?.flyTo([bredde, lengde], Math.max(zoom, SØKEZOOM.punkt), { duration: 1.2 });
   };
 
-  /* Nullstiller alt brukeren har lagt inn eller endret. Symbolregisteret røres ikke. */
-  const nullstillScenario = () => {
+  /* Laster en fersk kopi av et scenariosett og tømmer alt som viser til objekter i det forrige. */
+  const lastScenario = (nytt: ScenarioSet) => {
     setAdminÅpen(false);
     setShowArchived(false);
     registrering.nullstill();
-    setScenario(structuredClone(ringerikeScenario));
+    setScenario(ferskKopi(nytt.id));
     setValgtId(null);
     setAktivHendelseId(null);
     setNyttValg(null);
@@ -580,21 +613,45 @@ function Løsning({
     setFokus(null);
     setSpiller(false);
     setTidssteg("nå");
-    setPerspektiv("felles");
-    vær.velgModus("tørke");
     clearSchemaFocus();
-    leafletkart?.flyTo(RINGERIKE_OVERSIKT.senter, RINGERIKE_OVERSIKT.zoom, { duration: 1.4 });
-    toast.success("Scenariet er nullstilt til opprinnelig Ringerike-tilstand", {
+  };
+
+  /* Kartet følger det aktive settet, også når settet byttes før kartet er ferdig lastet. */
+  const settIKartet = useRef<ScenarioId>(STANDARD_SCENARIO);
+  useEffect(() => {
+    if (!leafletkart || settIKartet.current === sett.id) return;
+    settIKartet.current = sett.id;
+    leafletkart.flyTo(sett.center, sett.defaultZoom, { duration: 1.4 });
+  }, [leafletkart, sett]);
+
+  /* Nullstiller det aktive settet til utgangspunktet. Symbolregisteret røres ikke. */
+  const nullstillScenario = () => {
+    lastScenario(sett);
+    leafletkart?.flyTo(sett.center, sett.defaultZoom, { duration: 1.4 });
+    setPerspektiv("felles");
+    vær.velgModus(sett.defaultWeatherMode);
+    toast.success(`Scenariet «${sett.shortLabel}» er nullstilt til utgangspunktet`, {
       description: "Egendefinerte SVG-symboler er beholdt urørt.",
     });
   };
 
-  /* «Oversikt» i toppbanneret: ingen valgt hendelse, og hele Ringerike i kartet. */
+  /* Bytter scenariosett. Live vær beholdes og hentes for det nye stedet; ellers settets eget vær. */
+  const byttScenario = (id: ScenarioId) => {
+    if (id === sett.id) return;
+    const nytt = scenariosett(id);
+    onScenarioId(id);
+    lastScenario(nytt);
+    if (vær.modus !== "live") vær.velgModus(nytt.defaultWeatherMode);
+    toast.success(`Scenario: ${nytt.name}`, { description: nytt.description });
+  };
+  const scenariovalg = { aktivt: sett, onVelg: byttScenario };
+
+  /* «Oversikt» i toppbanneret: ingen valgt hendelse, og hele scenarioområdet i kartet. */
   const tilOversikt = () => {
     setValgtId(null);
     setAktivHendelseId(null);
     setFokus(null);
-    leafletkart?.flyTo(RINGERIKE_OVERSIKT.senter, RINGERIKE_OVERSIKT.zoom, { duration: 1.2 });
+    leafletkart?.flyTo(sett.center, sett.defaultZoom, { duration: 1.2 });
   };
 
   const visRessurs = (ressursID: string) => {
@@ -605,6 +662,7 @@ function Løsning({
   return (
     <div className="flex h-screen min-w-[1100px] flex-col overflow-hidden bg-background text-foreground">
       <Toppfelt
+        scenariovalg={scenariovalg}
         perspektiv={perspektiv}
         onPerspektiv={setPerspektiv}
         fremhevEgenEtat={fremhevEgenEtat}
@@ -647,12 +705,14 @@ function Løsning({
         logg={logg}
         onSeIKartet={seSymbolIKartet}
         onNullstill={nullstillScenario}
+        scenarionavn={sett.shortLabel}
       />
       {xrayMode && <div className="gh-xray-kant" aria-hidden />}
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 overflow-hidden" inert={modelViewMode === "fullscreen"}>
           {visLister && (
             <Venstrepanel
+              scenariovalg={scenariovalg}
               scenario={aktivt}
               arkiv={{ vis: showArchived, onVis: setShowArchived, oppføringer: arkivliste }}
               perspektiv={perspektiv}
@@ -927,6 +987,7 @@ function Løsning({
                       tidssteg={tidssteg}
                       iLe={sårbareILe}
                       hendelsesnavn={viftehendelse?.betegnelse ?? null}
+                      luftressurser={luftressurser}
                       onRessurs={visRessurs}
                       onVelg={velgOgFokuser}
                     />

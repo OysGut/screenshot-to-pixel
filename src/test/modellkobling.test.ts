@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ringerikeScenario } from "@/data/ringerikeScenario";
+import { SCENARIOSETT } from "@/data/scenarios";
+import { ringerikeScenario } from "@/data/scenarios/ringerikeScenario";
 import { SCHEMA_DIAGRAMS, finnAttributt, finnEntitet, fokussti } from "@/data/schemaGraph";
 import {
   diagramFor,
@@ -123,8 +124,10 @@ describe("relasjonskobling: relasjonskort → relasjonspil", () => {
   });
 });
 
-describe("hvert datapunkt i Ringerike-scenariet har et sted i datamodellen", () => {
-  const register = byggRegister(ringerikeScenario);
+describe.each(SCENARIOSETT.map((sett) => [sett.id, sett.data] as const))(
+  "hvert datapunkt i scenariosettet %s har et sted i datamodellen",
+  (_id, data) => {
+  const register = byggRegister(data);
   /* Objektgruppe arver ikke Fellesegenskaper og har en intern id som ikke står i skjemaet. */
   const UTENFOR_SKJEMA = new Set(["Objektgruppe.id"]);
 
@@ -204,4 +207,5 @@ describe("fokus og utsnitt", () => {
     const under = { x: 0, y: 300, b: 248, h: 100 };
     expect(koblingslinje(venstre, 60, under, 327)).toMatch(/^M248,60 C318,60 318,327 248,327$/);
   });
-});
+},
+);

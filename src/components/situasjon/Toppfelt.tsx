@@ -15,13 +15,16 @@ import { useAuth } from "@/context/AuthContext";
 import { SchemaSpotlight } from "@/components/SchemaSpotlight";
 import { Switch } from "@/components/ui/switch";
 import { useSchemaExplorer } from "@/context/SchemaExplorerContext";
-import { SCENARIOTID } from "@/data/ringerikeScenario";
+import { SCENARIOTID } from "@/data/scenarios";
 import { AKTØRFARGE, PERSPEKTIVER, formaterTid, type Perspektiv } from "@/lib/situasjonsbilde";
 import type { Hendelse } from "@/types/geografiskeHendelser";
 import { Hendelsesbanner } from "./Hendelsesbanner";
 import { fargevariabel } from "./Merker";
+import { Scenariovelger, type Scenariovalg } from "./Scenariovelger";
 
 interface ToppfeltProps {
+  /** Aktivt scenariosett og bytte til et annet. */
+  scenariovalg: Scenariovalg;
   perspektiv: Perspektiv;
   onPerspektiv: (perspektiv: Perspektiv) => void;
   fremhevEgenEtat: boolean;
@@ -49,6 +52,7 @@ interface ToppfeltProps {
 }
 
 export function Toppfelt({
+  scenariovalg,
   perspektiv,
   onPerspektiv,
   fremhevEgenEtat,
@@ -73,7 +77,7 @@ export function Toppfelt({
         <Hendelsesbanner hendelse={aktivHendelse} perspektiv={perspektiv} onOversikt={onOversikt} />
       )}
       <div className="flex h-14 items-center gap-4 border-b border-border bg-panel px-4 max-[1500px]:gap-2.5">
-        <div className="flex min-w-0 shrink items-center gap-3">
+        <div className="flex min-w-8 shrink items-center gap-3">
           <span
             title="Geografiske hendelser – Felles situasjonsbilde"
             className="grid size-8 shrink-0 place-items-center rounded-sm bg-primary text-primary-foreground"
@@ -85,20 +89,23 @@ export function Toppfelt({
               Geografiske hendelser – Felles situasjonsbilde
             </h1>
             <p className="truncate font-mono text-[11px] text-muted-foreground">
-              Ringerike · situasjon per {formaterTid(SCENARIOTID)}
+              {scenariovalg.aktivt.region} · situasjon per {formaterTid(SCENARIOTID)}
             </p>
           </div>
         </div>
+
+        <Scenariovelger {...scenariovalg} />
 
         {søk}
 
         <button
           type="button"
           onClick={onRegistrer}
+          title="Registrer tiltakslokasjon, observasjon eller hendelse"
           className="flex shrink-0 items-center gap-1.5 rounded-sm bg-primary px-3.5 py-2 text-sm font-bold text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <Plus className="size-4" strokeWidth={3} aria-hidden />
-          Registrer
+          <span className="max-[1199px]:sr-only">Registrer</span>
         </button>
 
         {!renModus && (
@@ -115,7 +122,7 @@ export function Toppfelt({
           }`}
         >
           <Workflow className="size-4 text-(--spot)" aria-hidden />
-          <span className="max-[1450px]:sr-only">Datamodell</span>
+          <span className="max-[1499px]:sr-only">Datamodell</span>
         </button>
         <button
           type="button"
@@ -130,10 +137,10 @@ export function Toppfelt({
           }`}
         >
           <ScanLine className={`size-4 ${xrayMode ? "" : "text-(--spot)"}`} aria-hidden />
-          <span className="max-[1450px]:sr-only">Skjema-røntgen</span>
+          <span className="max-[1650px]:sr-only">Skjema-røntgen</span>
           <span className="text-[10px] font-bold uppercase">{xrayMode ? "På" : "Av"}</span>
           <kbd
-            className={`rounded-sm border px-1 font-mono text-[10px] font-bold leading-4 ${
+            className={`rounded-sm border px-1 font-mono text-[10px] font-bold leading-4 max-[1799px]:hidden ${
               xrayMode ? "border-varsel-svart/50" : "border-border text-muted-foreground"
             }`}
           >
@@ -161,7 +168,7 @@ export function Toppfelt({
             {vær.sammendrag && (
               <span
                 data-testid="vaersammendrag"
-                className="flex items-center gap-1 border-l border-foreground/25 pl-2 font-mono text-[11px] font-semibold"
+                className="flex items-center gap-1 border-l border-foreground/25 pl-2 font-mono text-[11px] font-semibold max-[1299px]:hidden"
               >
                 {vær.sammendrag.type === "nedbør" ? (
                   <Droplet className="size-3.5 text-(--vaer-nedbor-kurve)" aria-hidden />
@@ -202,13 +209,13 @@ export function Toppfelt({
               disabled={!etatValgt}
               onCheckedChange={onFremhevEgenEtat}
             />
-            <span className="max-[1450px]:sr-only">
+            <span className="max-[1799px]:sr-only">
               Fremhev egen etat<span className="max-[2100px]:sr-only"> i kartet</span>
             </span>
           </label>
           <span
             id="perspektiv-etikett"
-            className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground max-[1800px]:sr-only"
+            className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground max-[1999px]:sr-only"
           >
             Aktørperspektiv
           </span>
@@ -233,13 +240,13 @@ export function Toppfelt({
                     aria-checked={aktiv}
                     onClick={() => onPerspektiv(valg.id)}
                     style={fargevariabel(variabel)}
-                    className={`flex items-center gap-1.5 border-b-[3px] border-r border-r-border px-3 py-1.5 text-xs font-semibold whitespace-nowrap last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-[1450px]:px-2 ${
+                    className={`flex items-center gap-1.5 border-b-[3px] border-r border-r-border px-3 py-1.5 text-xs font-semibold whitespace-nowrap last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-[1559px]:px-2 ${
                       aktiv
-                        ? "border-b-(--f) bg-accent text-foreground"
+                        ? "border-b-(--fb) bg-accent text-foreground"
                         : "border-b-transparent text-muted-foreground hover:bg-secondary hover:text-foreground"
                     }`}
                   >
-                    <span className="size-2.5 rounded-full bg-(--f)" />
+                    <span className="size-2.5 rounded-full bg-(--f) gh-fargekant" />
                     {valg.navn}
                   </button>
                 );
@@ -264,7 +271,7 @@ export function Toppfelt({
             className="relative ml-1 flex shrink-0 items-center gap-1.5 rounded-sm border border-transparent px-2 py-2 text-xs font-medium text-muted-foreground hover:border-border hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <ShieldCheck className="size-4" aria-hidden />
-            <span className="max-[1500px]:sr-only">Admin</span>
+            <span className="max-[1799px]:sr-only">Admin</span>
             {erAdmin && (
               <span
                 role="img"

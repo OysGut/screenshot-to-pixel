@@ -1,20 +1,27 @@
-import type * as GeoJSON from "geojson";
 import type {
-  AktørPerspektiv,
-  Fellesegenskaper,
   Hendelse,
   LokaltReferansesystem,
   Objekt,
   Observasjon,
-  Referanserute,
   Scenario,
 } from "@/types/geografiskeHendelser";
-import { utledKompleksitet, utledObjektposisjon, utledPrioritet } from "@/utils/schemaValidation";
+import {
+  NÅ,
+  byggsider,
+  fellesFor,
+  flate,
+  linje,
+  objektFor,
+  perspektiver,
+  punkt,
+  rektangel,
+  rutenett,
+  t,
+} from "./hjelpere";
+
+export { SCENARIOTID } from "./hjelpere";
 
 export const NAVNEROM = "https://data.geonorge.no/geografiske-hendelser/ringerike";
-
-/** Scenariets «nå»: torsdag 18. juni 2026 kl. 15.40 norsk tid. */
-export const SCENARIOTID = "2026-06-18T13:40:00.000Z";
 
 const ID = {
   sammensatt: "9d2c10fd-9b35-43cc-9c0b-023248869284",
@@ -90,84 +97,7 @@ const ID = {
   rP22: "56f4df2e-483a-429b-81ed-b70089603004",
 } as const;
 
-/* ───────────── Hjelpere ───────────── */
-
-const T0 = Date.parse("2026-06-18T11:40:00.000Z");
-const NÅ = 120;
-
-/** Tidspunkt i minutter etter første melding (kl. 13.40 norsk tid). */
-const t = (minutter: number) => new Date(T0 + minutter * 60_000).toISOString();
-
-function felles(lokalId: string, registrertMinutt: number, kommentar?: string): Fellesegenskaper {
-  return {
-    identifikasjon: { lokalId, navnerom: NAVNEROM, versjonId: "1" },
-    registreringstidspunkt: t(registrertMinutt),
-    oppdateringstidspunkt: t(Math.min(NÅ, registrertMinutt + 10)),
-    gyldigFra: t(registrertMinutt),
-    ...(kommentar ? { kommentar } : {}),
-  };
-}
-
-type Koordinat = [lng: number, lat: number];
-
-const punkt = (lng: number, lat: number): GeoJSON.Point => ({ type: "Point", coordinates: [lng, lat] });
-
-const linje = (koordinater: Koordinat[]): GeoJSON.LineString => ({
-  type: "LineString",
-  coordinates: koordinater,
-});
-
-function flate(koordinater: Koordinat[]): GeoJSON.Polygon {
-  const første = koordinater[0];
-  return { type: "Polygon", coordinates: [første ? [...koordinater, første] : koordinater] };
-}
-
-function rektangel(vest: number, sør: number, øst: number, nord: number): GeoJSON.Polygon {
-  return flate([
-    [vest, sør],
-    [øst, sør],
-    [øst, nord],
-    [vest, nord],
-  ]);
-}
-
-function perspektiver(...rader: AktørPerspektiv[]) {
-  return {
-    aktørPerspektiv: rader,
-    prioritet: utledPrioritet(rader),
-    kompleksitet: utledKompleksitet(rader),
-  };
-}
-
-/** Fire vegglinjer rundt et rektangulært bygg der framsiden vender mot sør. */
-function byggsider(lng: number, lat: number, halvBredde: number, halvDybde: number) {
-  const vest = lng - halvBredde;
-  const øst = lng + halvBredde;
-  const sør = lat - halvDybde;
-  const nord = lat + halvDybde;
-  return [
-    { bygningsSide: "hvit" as const, posisjon: linje([[vest, sør], [øst, sør]]) },
-    { bygningsSide: "sort" as const, posisjon: linje([[vest, nord], [øst, nord]]) },
-    { bygningsSide: "grønn" as const, posisjon: linje([[vest, sør], [vest, nord]]) },
-    { bygningsSide: "rød" as const, posisjon: linje([[øst, sør], [øst, nord]]) },
-  ];
-}
-
-/** 3 x 3 rutenett: kolonne A–C fra vest mot øst, rad 1–3 fra nord mot sør. */
-function rutenett(vest: number, nord: number, bredde: number, høyde: number): Referanserute[] {
-  const ruter: Referanserute[] = [];
-  ["A", "B", "C"].forEach((kolonne, k) => {
-    [1, 2, 3].forEach((rad, r) => {
-      const ruteVest = vest + k * bredde;
-      const ruteNord = nord - r * høyde;
-      ruter.push({
-        referanse: `${kolonne}${rad}`,
-        posisjon: rektangel(ruteVest, ruteNord - høyde, ruteVest + bredde, ruteNord),
-      });
-    });
-  });
-  return ruter;
-}
+const felles = fellesFor(NAVNEROM);
 
 /* ───────────── Hendelser ───────────── */
 
@@ -272,33 +202,13 @@ const observasjoner: Observasjon[] = [
   },
 ];
 
-function objekt(
-  lokalId: string,
-  registrert: number,
-  kommentar: string,
-  typeObjekt: Objekt["typeObjekt"],
-  observasjonIds: string[],
-): Objekt {
-  const egne = observasjoner.filter((o) => observasjonIds.includes(o.identifikasjon.lokalId));
-  const utledet = utledObjektposisjon(egne) ?? {
-    posisjon: punkt(10.315, 60.1786),
-    posisjonskvalitet: "ikkeSatt" as const,
-  };
-  return {
-    ...felles(lokalId, registrert, kommentar),
-    hendelseId: ID.h2,
-    typeObjekt,
-    posisjon: utledet.posisjon,
-    posisjonskvalitet: utledet.posisjonskvalitet,
-    observasjonIds,
-  };
-}
+const objekt = objektFor(felles, observasjoner);
 
 const objekter: Objekt[] = [
-  objekt(ID.objPerson1, 62, "Skadd passasjer, fastklemt i vogn 2. Våken. (dummy)", "person", [ID.obsVogn]),
-  objekt(ID.objPerson2, 62, "Skadd passasjer i vogn 2. Mulig bruddskade. (dummy)", "person", [ID.obsVogn]),
-  objekt(ID.objLast, 62, "Løs bagasje og sykler sperrer midtgangen i vogn 2. (dummy)", "last", [ID.obsVogn]),
-  objekt(ID.objSavnet, 71, "Savnet passasjer i sjokk (dummy)", "person", [ID.obsPublikum, ID.obsDrone]),
+  objekt(ID.objPerson1, 62, "Skadd passasjer, fastklemt i vogn 2. Våken. (dummy)", ID.h2, "person", [ID.obsVogn]),
+  objekt(ID.objPerson2, 62, "Skadd passasjer i vogn 2. Mulig bruddskade. (dummy)", ID.h2, "person", [ID.obsVogn]),
+  objekt(ID.objLast, 62, "Løs bagasje og sykler sperrer midtgangen i vogn 2. (dummy)", ID.h2, "last", [ID.obsVogn]),
+  objekt(ID.objSavnet, 71, "Savnet passasjer i sjokk (dummy)", ID.h2, "person", [ID.obsPublikum, ID.obsDrone]),
 ];
 
 /* ───────────── Lokale referansesystemer ───────────── */

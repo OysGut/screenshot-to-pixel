@@ -295,7 +295,7 @@ function Kodevisning({ klasse, nøkkel, kode }: { klasse: string; nøkkel: strin
     <div>
       <p className="flex flex-wrap items-center gap-x-2">
         {aktørfarge && (
-          <span style={fargevariabel(aktørfarge)} className="size-2.5 rounded-full bg-(--f)" />
+          <span style={fargevariabel(aktørfarge)} className="size-2.5 rounded-full bg-(--f) gh-fargekant" />
         )}
         {byggfarge && (
           <span
@@ -657,7 +657,7 @@ function AktørPerspektivMatrise({
       <div
         data-testid="utledet-status"
         style={fargevariabel(PRIORITETSFARGE[hendelse.prioritet])}
-        className="rounded-sm border border-border border-l-4 border-l-(--f) bg-card px-3 py-2.5"
+        className="rounded-sm border border-border border-l-4 border-l-(--fb) bg-card px-3 py-2.5"
       >
         <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           Utledet status
@@ -733,7 +733,7 @@ function AktørPerspektivMatrise({
                     <span className="flex items-center gap-1.5">
                       <span
                         style={fargevariabel(AKTØRFARGE[kode])}
-                        className="size-2.5 shrink-0 rounded-full bg-(--f)"
+                        className="size-2.5 shrink-0 rounded-full bg-(--f) gh-fargekant"
                       />
                       {navn}
                     </span>

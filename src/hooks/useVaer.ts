@@ -7,6 +7,7 @@ import {
   type Nedbørsperiode,
   type Værmodus,
   type Værserie,
+  type Værsted,
 } from "@/services/weatherService";
 
 import { synligeVærlag, værlagVedPåslag, type Værlagvalg } from "@/lib/vaerlag";
@@ -23,6 +24,8 @@ type Livetilstand =
 
 export interface Værtilstand {
   modus: Værmodus;
+  /** Stedet live vær hentes for: det aktive scenariets. */
+  sted: Værsted;
   /** Serien nøkkeltall og kartlag leser. Ved feil i live-modus er dette tørkescenarioet. */
   serie: Værserie;
   /** Live-data hentes for første gang, så det finnes ennå ingenting å vise. */
@@ -51,9 +54,12 @@ export interface Værtilstand {
   testStyrtregn: () => void;
 }
 
-/** Tilstanden for værlaget: datakilde, kartlag, periode og henting av live vær. */
-export function useVær(): Værtilstand {
-  const [modus, setModus] = useState<Værmodus>("tørke");
+/**
+ * Tilstanden for værlaget: datakilde, kartlag, periode og henting av live vær. Live vær hentes for
+ * `sted`, og hentes på nytt når stedet byttes, altså når brukeren bytter scenario.
+ */
+export function useVær(sted: Værsted, standardmodus: Værmodus = "tørke"): Værtilstand {
+  const [modus, setModus] = useState<Værmodus>(standardmodus);
   const [panelÅpent, setPanelÅpent] = useState(false);
   /* Underlagene brukeren sist valgte huskes også mens hovedbryteren er av. */
   const [visning, setVisning] = useState<{ aktivert: boolean; valg: Værlagvalg }>({
@@ -67,6 +73,16 @@ export function useVær(): Værtilstand {
   const [forsøk, setForsøk] = useState(0);
   const harÅpnet = useRef(false);
 
+  const { breddegrad, lengdegrad, navn } = sted;
+  /* Målinger fra forrige sted skal aldri vises som om de gjaldt det nye. */
+  const forrigeSted = useRef(`${breddegrad},${lengdegrad}`);
+  useEffect(() => {
+    const nøkkel = `${breddegrad},${lengdegrad}`;
+    if (forrigeSted.current === nøkkel) return;
+    forrigeSted.current = nøkkel;
+    setLive({ status: "tom" });
+  }, [breddegrad, lengdegrad]);
+
   useEffect(() => {
     if (modus !== "live") return;
     const avbryt = new AbortController();
@@ -75,7 +91,7 @@ export function useVær(): Værtilstand {
       serie: forrige.status === "tom" ? null : forrige.serie,
       hentet: forrige.status === "tom" ? null : forrige.hentet,
     }));
-    hentLivevær(avbryt.signal)
+    hentLivevær({ navn, breddegrad, lengdegrad }, avbryt.signal)
       .then((serie) => setLive({ status: "klar", serie, hentet: new Date().toISOString() }))
       .catch(() => {
         if (avbryt.signal.aborted) return;
@@ -86,7 +102,7 @@ export function useVær(): Værtilstand {
         }));
       });
     return () => avbryt.abort();
-  }, [modus, forsøk]);
+  }, [modus, forsøk, breddegrad, lengdegrad, navn]);
 
   const liveserie = live.status === "tom" ? null : live.serie;
   const serie = useMemo(
@@ -105,6 +121,7 @@ export function useVær(): Værtilstand {
 
   return {
     modus,
+    sted,
     serie,
     laster: modus === "live" && liveserie === null && live.status !== "feil",
     oppdaterer: modus === "live" && live.status === "laster" && liveserie !== null,

@@ -113,7 +113,7 @@ function Restriksjonsrad({
   return (
     <li className="flex items-start gap-2 py-1.5">
       {aktiv ? (
-        <CheckCircle2 className="mt-px size-4 shrink-0 text-etat-helse" aria-hidden />
+        <CheckCircle2 className="mt-px size-4 shrink-0 text-ok" aria-hidden />
       ) : (
         <Lock className="mt-px size-4 shrink-0 text-muted-foreground" aria-hidden />
       )}
@@ -123,7 +123,7 @@ function Restriksjonsrad({
           <span className="text-muted-foreground">– {regel}</span>
         </p>
         <p
-          className={`text-[11px] font-semibold ${aktiv ? "text-etat-helse" : "text-muted-foreground"}`}
+          className={`text-[11px] font-semibold ${aktiv ? "text-ok" : "text-muted-foreground"}`}
         >
           {aktiv
             ? `Aktiv for valgt type${oppfylt ? "" : " – verdi mangler"}`

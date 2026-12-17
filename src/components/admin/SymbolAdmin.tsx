@@ -540,7 +540,7 @@ export function SymbolAdmin({ kanEndre, register, onSeIKartet }: SymbolAdminProp
               ))}
             </div>
             <Bryter id="symbol-i-bruk" på={kunIBruk} onEndre={setKunIBruk}>
-              Kun i bruk i Ringerike-kartet
+              Kun i bruk i kartet
             </Bryter>
             <Bryter id="symbol-endrede" på={kunEndrede} onEndre={setKunEndrede}>
               Kun endrede

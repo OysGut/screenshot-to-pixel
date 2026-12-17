@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type * as GeoJSON from "geojson";
-import { NAVNEROM, SCENARIOTID } from "@/data/ringerikeScenario";
+import { SCENARIOTID } from "@/data/scenarios";
 import type { Aktør, Hovedaktør, Scenario } from "@/types/geografiskeHendelser";
 import {
   byggHendelse,
@@ -34,6 +34,8 @@ interface Valg {
   scenario: Scenario;
   aktivHendelseId: string | null;
   aktør: Hovedaktør | null;
+  /** Navnerommet til det aktive scenariosettet; nye objekter får det i identifikasjonen. */
+  navnerom: string;
   /** Lagrer endringen i scenarioet og velger det nye objektet når det finnes i kartet. */
   onLagret: (oppdater: (s: Scenario) => Scenario, velgId: string, kvittering: string) => void;
 }
@@ -44,7 +46,7 @@ const nyId = () => crypto.randomUUID();
  * Tilstanden for registreringsflyten: de tre utkastene, hvilken fane som vises, og plasseringsmodus.
  * Utkastene lever her, slik at de overlever at skjemaet skjules mens brukeren klikker i kartet.
  */
-export function useRegistrering({ scenario, aktivHendelseId, aktør, onLagret }: Valg) {
+export function useRegistrering({ scenario, aktivHendelseId, aktør, navnerom, onLagret }: Valg) {
   const førsteHendelse = scenario.hendelser[0]?.identifikasjon.lokalId ?? "";
   const standardaktør: Aktør = aktør ?? "politi";
   const nyttTiltak = () => tomtTiltaksutkast(aktivHendelseId ?? førsteHendelse, standardaktør);
@@ -94,6 +96,12 @@ export function useRegistrering({ scenario, aktivHendelseId, aktør, onLagret }:
     setHendelse(nyHendelse);
   };
 
+  /* Utkastene viser til hendelser og objekter i ett scenariosett og tømmes når settet byttes. */
+  useEffect(() => {
+    nullstill();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navnerom]);
+
   const fullfør = (ferdig: Plassering) => {
     const geometri = geometriFraKlikk(ferdig.geometritype, ferdig.punkter);
     if (!geometri) return;
@@ -127,7 +135,7 @@ export function useRegistrering({ scenario, aktivHendelseId, aktør, onLagret }:
   const lagreTiltak = () => {
     const ny = byggTiltakslokasjon(
       tiltak,
-      nyeFellesegenskaper(nyId(), NAVNEROM, SCENARIOTID, tiltak.kommentar),
+      nyeFellesegenskaper(nyId(), navnerom, SCENARIOTID, tiltak.kommentar),
     );
     if (!ny) return;
     onLagret(
@@ -143,7 +151,7 @@ export function useRegistrering({ scenario, aktivHendelseId, aktør, onLagret }:
     const ny = byggObservasjon(
       observasjon,
       { observasjon: nyId(), objekt: nyId(), observatør: nyId() },
-      NAVNEROM,
+      navnerom,
       SCENARIOTID,
     );
     if (!ny) return;
@@ -161,7 +169,7 @@ export function useRegistrering({ scenario, aktivHendelseId, aktør, onLagret }:
   };
 
   const lagreHendelse = () => {
-    const ny = byggHendelse(hendelse, nyeFellesegenskaper(nyId(), NAVNEROM, SCENARIOTID));
+    const ny = byggHendelse(hendelse, nyeFellesegenskaper(nyId(), navnerom, SCENARIOTID));
     if (!ny) return;
     onLagret((s) => medHendelse(s, ny), ny.identifikasjon.lokalId, "Hendelse registrert");
     setHendelse(nyHendelse());

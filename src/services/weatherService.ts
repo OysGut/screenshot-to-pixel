@@ -1,4 +1,4 @@
-import { SCENARIOTID } from "@/data/ringerikeScenario";
+import { SCENARIOTID } from "@/data/scenarios/hjelpere";
 import type { Tidssteg } from "@/lib/tidslinje";
 
 export type Værmodus = "tørke" | "styrtregn" | "live";
@@ -6,7 +6,7 @@ export type Værmodus = "tørke" | "styrtregn" | "live";
 export const VÆRMODUSER: readonly { id: Værmodus; navn: string; kort: string }[] = [
   { id: "tørke", navn: "Scenariovær: Tørke & skogbrann (dummy)", kort: "Tørke/Brann (dummy)" },
   { id: "styrtregn", navn: "Scenariovær: Styrtregn & flomfare (dummy)", kort: "Styrtregn (dummy)" },
-  { id: "live", navn: "Live vær nå (Ringerike · Open-Meteo)", kort: "Live nå (Open-Meteo)" },
+  { id: "live", navn: "Live vær nå (Open-Meteo)", kort: "Live nå (Open-Meteo)" },
 ];
 
 /** Ett timesteg. Vindretning er meteorologisk: retningen vinden blåser fra, i grader. */
@@ -242,10 +242,15 @@ export const himmelretning = (grader: number): string =>
 
 /* ───────────── Live vær fra Open-Meteo ───────────── */
 
-export const LIVE_POSISJON = { breddegrad: 60.189, lengdegrad: 10.295 } as const;
+/** Stedet live vær hentes for. Hvert scenariosett har sitt eget. */
+export interface Værsted {
+  navn: string;
+  breddegrad: number;
+  lengdegrad: number;
+}
 
-export const ÅPEN_METEO_URL =
-  "https://api.open-meteo.com/v1/forecast?latitude=60.189&longitude=10.295&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover&hourly=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover&past_days=3&forecast_days=2&wind_speed_unit=ms&timezone=Europe%2FOslo";
+export const åpenMeteoUrl = ({ breddegrad, lengdegrad }: Værsted): string =>
+  `https://api.open-meteo.com/v1/forecast?latitude=${breddegrad}&longitude=${lengdegrad}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover&hourly=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover&past_days=3&forecast_days=2&wind_speed_unit=ms&timezone=Europe%2FOslo`;
 
 const FELT = {
   temperatur: "temperature_2m",
@@ -332,8 +337,8 @@ export function tolkÅpenMeteo(svar: unknown): Værserie {
   return { modus: "live", kilde: "Open-Meteo", timer, nåIndeks: indeks };
 }
 
-export async function hentLivevær(signal?: AbortSignal): Promise<Værserie> {
-  const svar = await fetch(ÅPEN_METEO_URL, signal ? { signal } : {});
+export async function hentLivevær(sted: Værsted, signal?: AbortSignal): Promise<Værserie> {
+  const svar = await fetch(åpenMeteoUrl(sted), signal ? { signal } : {});
   if (!svar.ok) throw new Error(`Open-Meteo svarte ${svar.status}`);
   return tolkÅpenMeteo(await svar.json());
 }

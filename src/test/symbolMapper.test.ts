@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { KODELISTER } from "@/data/codelists";
-import { ringerikeScenario } from "@/data/ringerikeScenario";
+import { ringerikeScenario } from "@/data/scenarios/ringerikeScenario";
 import { SYMBOLFILER } from "@/data/symbolfiler";
 import { aktivTegnforklaring } from "@/lib/tegnforklaring";
 import {

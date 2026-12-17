@@ -141,10 +141,10 @@ export const NEDBØRSTERSKEL: Record<Nedbørsperiode, number> = { 1: 5, 6: 15, 2
 export const GULT_VARSEL_MM = 30;
 export const FLOMTERSKEL_MM = 50;
 
-/** Sentrum for nedbørscellen: Randselva mellom Hønefoss og Hval. */
+/** Sentrum for nedbørscellen i Ringerike-scenariet: Randselva mellom Hønefoss og Hval. */
 export const NEDBØRSSENTRUM: GeoJSON.Position = [10.305, 60.186];
 const CELLERADIUS_M = 4500;
-/** Cellekjernen får litt mer nedbør enn målepunktet i Hønefoss. */
+/** Cellekjernen får litt mer nedbør enn målepunktet. */
 const KJERNEFAKTOR = 1.08;
 const NIVÅANDELER = [0.15, 0.4, 0.72, 1];
 
@@ -181,6 +181,7 @@ export function isohyeter(
   total: number,
   periode: Nedbørsperiode,
   kunOverTerskel: boolean,
+  sentrum: GeoJSON.Position = NEDBØRSSENTRUM,
 ): Isohyet[] {
   const topp = total * KJERNEFAKTOR;
   return isohyetnivåer(total, periode, kunOverTerskel).map((mm) => {
@@ -190,9 +191,9 @@ export function isohyeter(
       const bukting = 1 + 0.12 * Math.sin(rad(3 * v + 50)) + 0.07 * Math.cos(rad(5 * v));
       /* Cellen er strukket langs dalføret, fra sørvest mot nordøst. */
       const strekk = 1 + 0.28 * Math.cos(rad(2 * (v - 35)));
-      ring.push(forflyttet(NEDBØRSSENTRUM, v, radius * bukting * strekk));
+      ring.push(forflyttet(sentrum, v, radius * bukting * strekk));
     }
-    return { mm, ring, etikettpunkt: ring[0] ?? NEDBØRSSENTRUM };
+    return { mm, ring, etikettpunkt: ring[0] ?? sentrum };
   });
 }
 

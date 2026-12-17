@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SCENARIOTID, ringerikeScenario } from "@/data/ringerikeScenario";
+import { SCENARIOTID, ringerikeScenario } from "@/data/scenarios/ringerikeScenario";
 import {
   framskrivningssynlighet,
   nesteAvspillingssteg,

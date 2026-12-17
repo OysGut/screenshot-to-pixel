@@ -270,7 +270,7 @@ export function Observasjonsskjema({ reg, scenario }: { reg: Registrering; scena
           role="status"
           className={`flex items-center gap-2 rounded-sm border px-3 py-2 font-mono text-[12px] font-semibold ${
             oppfylt
-              ? "border-etat-helse text-etat-helse"
+              ? "border-ok text-ok"
               : "border-prio-hoy bg-prio-hoy/10 text-prio-hoy"
           }`}
         >

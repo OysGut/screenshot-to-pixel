@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SCENARIOTID, ringerikeScenario } from "@/data/ringerikeScenario";
+import { SCENARIOTID, ringerikeScenario } from "@/data/scenarios/ringerikeScenario";
 import { finnAttributt, finnEntitet } from "@/data/schemaGraph";
 import { SKJEMAMERKNADER } from "@/data/skjemamerknader";
 import { endringslogg } from "@/lib/endringslogg";

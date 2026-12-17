@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ringerikeScenario as s } from "@/data/ringerikeScenario";
+import { ringerikeScenario as s } from "@/data/scenarios/ringerikeScenario";
 import {
   USIKKERHETSRADIUS_M,
   avstandMeter,

@@ -20,7 +20,7 @@ import {
   etikett,
   type Kodeliste,
 } from "@/data/codelists";
-import { SCENARIOTID } from "@/data/ringerikeScenario";
+import { SCENARIOTID } from "@/data/scenarios/hjelpere";
 import { tidsetikett, timerFram } from "@/lib/tidslinje";
 import type {
   Aktør,

@@ -108,7 +108,7 @@ function Kontekststripe({ scenario, register }: { scenario: Scenario; register: 
           <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-muted-foreground">
             <span data-testid="antall-forekomster">
               <span className="font-mono font-semibold text-foreground">{antall}</span>{" "}
-              {antall === 1 ? "forekomst" : "forekomster"} i Ringerike-scenariet
+              {antall === 1 ? "forekomst" : "forekomster"} i det aktive scenariet
             </span>
             {schemaFocus.liveValue ? (
               <span data-testid="live-verdi" className="min-w-0">

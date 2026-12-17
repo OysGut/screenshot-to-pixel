@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TYPE_TILTAKSLOKASJON } from "@/data/codelists";
-import { NAVNEROM, SCENARIOTID, ringerikeScenario } from "@/data/ringerikeScenario";
+import { NAVNEROM, SCENARIOTID, ringerikeScenario } from "@/data/scenarios/ringerikeScenario";
 import { SKJEMAMERKNADER, merknaderMed, merknaderSomMarkdown } from "@/data/skjemamerknader";
 import {
   beskrivelseMangler,
