@@ -452,7 +452,6 @@ function Løsning({
   const aktivHendelse = scenario.hendelser.find(
     (h) => h.identifikasjon.lokalId === aktivHendelseId,
   );
-  const øvelse = aktivHendelse?.øvelse ? (aktivHendelse.betegnelse ?? "Øvelse") : null;
 
   /* ───────────── Værlag: synkronisert med tidslinjen ───────────── */
 
@@ -590,6 +589,14 @@ function Løsning({
     });
   };
 
+  /* «Oversikt» i toppbanneret: ingen valgt hendelse, og hele Ringerike i kartet. */
+  const tilOversikt = () => {
+    setValgtId(null);
+    setAktivHendelseId(null);
+    setFokus(null);
+    leafletkart?.flyTo(RINGERIKE_OVERSIKT.senter, RINGERIKE_OVERSIKT.zoom, { duration: 1.2 });
+  };
+
   const visRessurs = (ressursID: string) => {
     const ressurs = scenario.ressurser.find((r) => "ressursID" in r && r.ressursID === ressursID);
     if (ressurs) velgOgFokuser(ressurs.identifikasjon.lokalId);
@@ -602,7 +609,8 @@ function Løsning({
         onPerspektiv={setPerspektiv}
         fremhevEgenEtat={fremhevEgenEtat}
         onFremhevEgenEtat={setFremhevEgenEtat}
-        øvelse={øvelse}
+        aktivHendelse={aktivHendelse ?? null}
+        onOversikt={tilOversikt}
         onRegistrer={registrering.åpne}
         onAdmin={() => setAdminÅpen(true)}
         renModus={renModus}
@@ -621,7 +629,13 @@ function Løsning({
             onSted={visSted}
           />
         }
-        vær={{ panelÅpent: vær.panelÅpent, sammendrag: værsammendrag, onVeksle: vær.vekslePanel }}
+        vær={{
+          panelÅpent: vær.panelÅpent,
+          sammendrag: værsammendrag,
+          onVeksle: vær.vekslePanel,
+          synlig: vær.noeLagPå,
+          onSlåAv: () => vær.settVisning(false),
+        }}
       />
       <Registreringsdialog reg={registrering} scenario={aktivt} />
       <AdminModal

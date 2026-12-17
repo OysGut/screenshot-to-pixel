@@ -149,6 +149,11 @@
   --prio-middels: oklch(0.78 0.16 65);
   --prio-lav: oklch(0.76 0.11 230);
   --prio-ingen: oklch(0.62 0.02 250);
+  /* Toppbanneret for skarp hendelse: aksentfarge etter aktiv prioritet. */
+  --banner-hoy: #dc2626;
+  --banner-middels: #f59e0b;
+  --banner-lav: #3b82f6;
+  --banner-ingen: oklch(0.62 0.02 250);
   --tilgj-opptatt: oklch(0.66 0.23 27);
   --tilgj-delvis: oklch(0.84 0.16 84);
   --tilgj-ledig: oklch(0.8 0.18 145);
@@ -1833,4 +1838,36 @@
   left: -9px;
   width: 14px;
   height: 14px;
+}
+
+/* ───────────── Toppbanner for skarp hendelse ───────────── */
+
+/* Ensfarget og uten skravering, slik at det aldri forveksles med det gul/svarte øvelsesbanneret. */
+.gh-hendelsesbanner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 16px 6px 12px;
+  border-left: 8px solid var(--b);
+  border-bottom: 2px solid var(--b);
+  background: color-mix(in oklab, var(--b) 26%, oklch(0.16 0.012 20));
+  color: white;
+}
+
+.gh-hendelsespille {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 2px;
+  background: var(--b);
+  color: oklch(0.13 0.01 20);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.gh-hendelsesbanner[data-prioritet="høy"] .gh-hendelsespille {
+  color: white;
 }

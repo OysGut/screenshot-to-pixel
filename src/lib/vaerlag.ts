@@ -282,3 +282,26 @@ export interface Værkartlag {
   /** Prognosehorisonten styrer dempingen: lenger fram gir lavere metning. */
   timer: 0 | 1 | 3;
 }
+
+/* ───────────── Hovedbryter for værvisningen ───────────── */
+
+export interface Værlagvalg {
+  vind: boolean;
+  vifte: boolean;
+  nedbør: boolean;
+}
+
+/** Underlagene som slås på når været skrus på uten at noe underlag var valgt. */
+export const STANDARD_VÆRLAG: Værlagvalg = { vind: true, vifte: true, nedbør: false };
+
+const INGEN_VÆRLAG: Værlagvalg = { vind: false, vifte: false, nedbør: false };
+
+/** Det som faktisk tegnes i kartet: med hovedbryteren av er alle værlag borte. */
+export function synligeVærlag(aktivert: boolean, valg: Værlagvalg): Værlagvalg {
+  return aktivert ? valg : INGEN_VÆRLAG;
+}
+
+/** Underlagene når været skrus på igjen: de sist valgte, ellers vindstrømmer og spredningsvifte. */
+export function værlagVedPåslag(valg: Værlagvalg): Værlagvalg {
+  return valg.vind || valg.vifte || valg.nedbør ? valg : STANDARD_VÆRLAG;
+}

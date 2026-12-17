@@ -251,3 +251,23 @@ describe("live vær fra Open-Meteo", () => {
     expect(() => tolkÅpenMeteo(null)).toThrow();
   });
 });
+
+describe("hovedbryter for værvisningen", () => {
+  it("fjerner alle værlag fra kartet når været er av", async () => {
+    const { synligeVærlag } = await import("@/lib/vaerlag");
+    const valg = { vind: true, vifte: true, nedbør: true };
+    expect(synligeVærlag(false, valg)).toEqual({ vind: false, vifte: false, nedbør: false });
+    expect(synligeVærlag(true, valg)).toEqual(valg);
+  });
+
+  it("husker underlagene ved påslag, og bruker vindstrømmer og vifte når ingen var valgt", async () => {
+    const { værlagVedPåslag } = await import("@/lib/vaerlag");
+    const bareNedbør = { vind: false, vifte: false, nedbør: true };
+    expect(værlagVedPåslag(bareNedbør)).toEqual(bareNedbør);
+    expect(værlagVedPåslag({ vind: false, vifte: false, nedbør: false })).toEqual({
+      vind: true,
+      vifte: true,
+      nedbør: false,
+    });
+  });
+});

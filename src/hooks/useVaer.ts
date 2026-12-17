@@ -9,11 +9,9 @@ import {
   type Værserie,
 } from "@/services/weatherService";
 
-export interface Værlagvalg {
-  vind: boolean;
-  vifte: boolean;
-  nedbør: boolean;
-}
+import { synligeVærlag, værlagVedPåslag, type Værlagvalg } from "@/lib/vaerlag";
+
+export type { Værlagvalg };
 
 export type Værlag = keyof Værlagvalg;
 
@@ -35,8 +33,12 @@ export interface Værtilstand {
   reserve: boolean;
   hentet: string | null;
   panelÅpent: boolean;
+  /** Værlagene som faktisk vises i kartet; alle er av når hovedbryteren er av. */
   lag: Værlagvalg;
+  /** Minst ett værlag er synlig i kartet. */
   noeLagPå: boolean;
+  /** Hovedbryteren: av fjerner all værvisning, på henter fram underlagene brukeren sist hadde. */
+  settVisning: (på: boolean) => void;
   periode: Nedbørsperiode;
   kunOverTerskel: boolean;
   velgModus: (modus: Værmodus) => void;
@@ -53,7 +55,12 @@ export interface Værtilstand {
 export function useVær(): Værtilstand {
   const [modus, setModus] = useState<Værmodus>("tørke");
   const [panelÅpent, setPanelÅpent] = useState(false);
-  const [lag, setLag] = useState<Værlagvalg>({ vind: false, vifte: false, nedbør: false });
+  /* Underlagene brukeren sist valgte huskes også mens hovedbryteren er av. */
+  const [visning, setVisning] = useState<{ aktivert: boolean; valg: Værlagvalg }>({
+    aktivert: true,
+    valg: { vind: false, vifte: false, nedbør: false },
+  });
+  const lag = useMemo(() => synligeVærlag(visning.aktivert, visning.valg), [visning]);
   const [periode, settPeriode] = useState<Nedbørsperiode>(24);
   const [kunOverTerskel, settKunOverTerskel] = useState(true);
   const [live, setLive] = useState<Livetilstand>({ status: "tom" });
@@ -91,7 +98,7 @@ export function useVær(): Værtilstand {
     /* Første gang panelet åpnes slås vindlagene på, så været er synlig i kartet med en gang. */
     if (!harÅpnet.current) {
       harÅpnet.current = true;
-      setLag((forrige) => ({ ...forrige, vind: true, vifte: true }));
+      setVisning((f) => ({ aktivert: true, valg: { ...f.valg, vind: true, vifte: true } }));
     }
     setPanelÅpent((åpent) => !åpent);
   }, []);
@@ -112,12 +119,28 @@ export function useVær(): Værtilstand {
     hentPåNytt: useCallback(() => setForsøk((n) => n + 1), []),
     vekslePanel,
     lukkPanel: useCallback(() => setPanelÅpent(false), []),
-    settLag: useCallback((id: Værlag, på: boolean) => setLag((f) => ({ ...f, [id]: på })), []),
+    settVisning: useCallback(
+      (på: boolean) =>
+        setVisning((f) => ({ aktivert: på, valg: på ? værlagVedPåslag(f.valg) : f.valg })),
+      [],
+    ),
+    /* Et underlag som slås på mens været er av, skrur på været med bare det laget. */
+    settLag: useCallback(
+      (id: Værlag, på: boolean) =>
+        setVisning((f) => ({
+          aktivert: f.aktivert || på,
+          valg: { ...synligeVærlag(f.aktivert, f.valg), [id]: på },
+        })),
+      [],
+    ),
     settPeriode,
     settKunOverTerskel,
     testStyrtregn: useCallback(() => {
       setModus("styrtregn");
-      setLag((forrige) => ({ ...forrige, nedbør: true }));
+      setVisning((f) => ({
+        aktivert: true,
+        valg: { ...synligeVærlag(f.aktivert, f.valg), nedbør: true },
+      }));
     }, []),
   };
 }

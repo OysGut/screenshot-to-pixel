@@ -326,3 +326,12 @@ export function hendelsesoppsummering(s: Scenario, hendelseId: string): string {
     .filter(Boolean)
     .join(" · ");
 }
+
+/**
+ * Hendelsessymbolet (`Hendelse.punkt`) skjules på taktisk detaljnivå, slik at det ikke dekker
+ * skadested, bygg og tiltak; hendelsen står da i toppbanneret. Det vises likevel uten
+ * auto-generalisering og når hendelsen er et treff fra datamodellen.
+ */
+export function hendelsessymbolSkjult(zoom: number, auto: boolean, iSpotlight: boolean): boolean {
+  return auto && !iSpotlight && detaljnivå(zoom) === "taktisk";
+}

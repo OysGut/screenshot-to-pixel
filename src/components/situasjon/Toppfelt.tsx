@@ -1,4 +1,3 @@
-import { DummyText } from "@/components/DummyText";
 import type { ReactNode } from "react";
 import {
   ArrowUp,
@@ -10,6 +9,7 @@ import {
   ShieldCheck,
   Wind,
   Workflow,
+  X,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { SchemaSpotlight } from "@/components/SchemaSpotlight";
@@ -17,6 +17,8 @@ import { Switch } from "@/components/ui/switch";
 import { useSchemaExplorer } from "@/context/SchemaExplorerContext";
 import { SCENARIOTID } from "@/data/ringerikeScenario";
 import { AKTØRFARGE, PERSPEKTIVER, formaterTid, type Perspektiv } from "@/lib/situasjonsbilde";
+import type { Hendelse } from "@/types/geografiskeHendelser";
+import { Hendelsesbanner } from "./Hendelsesbanner";
 import { fargevariabel } from "./Merker";
 
 interface ToppfeltProps {
@@ -24,7 +26,10 @@ interface ToppfeltProps {
   onPerspektiv: (perspektiv: Perspektiv) => void;
   fremhevEgenEtat: boolean;
   onFremhevEgenEtat: (på: boolean) => void;
-  øvelse: string | null;
+  /** Hendelsen som står i toppbanneret; null skjuler banneret. */
+  aktivHendelse: Hendelse | null;
+  /** Nullstiller valgt hendelse og zoomer ut til oversikten. */
+  onOversikt: () => void;
   onRegistrer: () => void;
   onAdmin: () => void;
   /** Det operative søkefeltet. */
@@ -37,6 +42,9 @@ interface ToppfeltProps {
     /** Kort oppsummering når minst ett værlag er på. retning er dit vinden blåser, i grader. */
     sammendrag: { type: "nedbør" | "vind"; tekst: string; retning: number } | null;
     onVeksle: () => void;
+    /** Minst ett værlag vises i kartet. */
+    synlig: boolean;
+    onSlåAv: () => void;
   };
 }
 
@@ -45,7 +53,8 @@ export function Toppfelt({
   onPerspektiv,
   fremhevEgenEtat,
   onFremhevEgenEtat,
-  øvelse,
+  aktivHendelse,
+  onOversikt,
   onRegistrer,
   onAdmin,
   søk,
@@ -60,25 +69,8 @@ export function Toppfelt({
     "flex shrink-0 items-center gap-1.5 rounded-sm border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
   return (
     <header className="relative z-30 shrink-0">
-      {øvelse && (
-        <SchemaSpotlight
-          anchorId="øvelsesbanner"
-          label="Øvelsesbanneret"
-          className="gh-spotlight-inni"
-          xray={{
-            tekst: "Hendelse.øvelse : Boolean",
-            mål: { entityId: "Hendelse", attributeName: "øvelse" },
-          }}
-        >
-          <div role="alert" className="ovelsesstriper flex items-center justify-center px-4 py-2">
-            <p className="flex flex-wrap items-center justify-center gap-x-3 rounded-sm bg-varsel-svart px-4 py-1 text-center text-sm font-bold tracking-widest text-varsel">
-              <span>ØVELSE · ØVELSE · ØVELSE</span>
-              <span className="font-medium tracking-normal text-foreground">
-                <DummyText text={øvelse} />
-              </span>
-            </p>
-          </div>
-        </SchemaSpotlight>
+      {aktivHendelse && (
+        <Hendelsesbanner hendelse={aktivHendelse} perspektiv={perspektiv} onOversikt={onOversikt} />
       )}
       <div className="flex h-14 items-center gap-4 border-b border-border bg-panel px-4 max-[1500px]:gap-2.5">
         <div className="flex min-w-0 shrink items-center gap-3">
@@ -150,37 +142,53 @@ export function Toppfelt({
         </button>
         </>
         )}
-        <button
-          type="button"
-          onClick={vær.onVeksle}
-          aria-pressed={vær.panelÅpent}
-          title="Vis eller skjul værpanelet"
-          className={`${toppknapp} ${
+        <div
+          className={`flex shrink-0 items-stretch rounded-sm border text-xs font-semibold ${
             vær.panelÅpent || vær.sammendrag
               ? "border-foreground/50 bg-foreground/10 text-foreground"
               : "border-border text-foreground hover:border-foreground/50"
           }`}
         >
-          <Wind className="size-4 text-muted-foreground" aria-hidden />
-          Vær
-          {vær.sammendrag && (
-            <span
-              data-testid="vaersammendrag"
-              className="flex items-center gap-1 border-l border-foreground/25 pl-2 font-mono text-[11px] font-semibold"
+          <button
+            type="button"
+            onClick={vær.onVeksle}
+            aria-pressed={vær.panelÅpent}
+            title="Vis eller skjul værpanelet"
+            className="flex items-center gap-1.5 rounded-sm px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <Wind className="size-4 text-muted-foreground" aria-hidden />
+            Vær
+            {vær.sammendrag && (
+              <span
+                data-testid="vaersammendrag"
+                className="flex items-center gap-1 border-l border-foreground/25 pl-2 font-mono text-[11px] font-semibold"
+              >
+                {vær.sammendrag.type === "nedbør" ? (
+                  <Droplet className="size-3.5 text-(--vaer-nedbor-kurve)" aria-hidden />
+                ) : (
+                  <ArrowUp
+                    className="size-3.5 transition-transform duration-500"
+                    style={{ transform: `rotate(${vær.sammendrag.retning}deg)` }}
+                    aria-hidden
+                  />
+                )}
+                {vær.sammendrag.tekst}
+              </span>
+            )}
+          </button>
+          {vær.synlig && (
+            <button
+              type="button"
+              onClick={vær.onSlåAv}
+              title="Slå av all værvisning i kartet"
+              aria-label="Slå av all værvisning i kartet"
+              className="flex items-center gap-1 rounded-r-sm border-l border-foreground/25 px-2 text-[10px] font-bold uppercase hover:bg-foreground/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              {vær.sammendrag.type === "nedbør" ? (
-                <Droplet className="size-3.5 text-(--vaer-nedbor-kurve)" aria-hidden />
-              ) : (
-                <ArrowUp
-                  className="size-3.5 transition-transform duration-500"
-                  style={{ transform: `rotate(${vær.sammendrag.retning}deg)` }}
-                  aria-hidden
-                />
-              )}
-              {vær.sammendrag.tekst}
-            </span>
+              <X className="size-3.5" aria-hidden />
+              Av
+            </button>
           )}
-        </button>
+        </div>
 
         <div className="ml-auto flex items-center gap-2">
           <label

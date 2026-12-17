@@ -63,6 +63,7 @@ import {
   hendelserStårTett,
   hendelsesoppsummering,
   hendelsestall,
+  hendelsessymbolSkjult,
   klynger,
   klyngering,
   klyngetekst,
@@ -439,6 +440,7 @@ export default function Kart({
         icon: L.divIcon({
           className: "gh-vaer-anker",
           iconSize: [0, 0],
+          iconAnchor: [0, 0],
           html: `<span class="gh-vaer-etikett ${klasse}">${linjer.map(esc).join("<br>")}</span>`,
         }),
       }).addTo(gruppe);
@@ -466,6 +468,7 @@ export default function Kart({
       icon: L.divIcon({
         className: "gh-soknal-anker",
         iconSize: [0, 0],
+          iconAnchor: [0, 0],
         html: `<span class="gh-soknal" aria-hidden="true"></span><span class="gh-soknal-navn">${esc(søkenål.navn)}</span>`,
       }),
     }).addTo(map);
@@ -644,6 +647,7 @@ export default function Kart({
         icon: L.divIcon({
           className: "gh-ikon",
           iconSize: [0, 0],
+          iconAnchor: [0, 0],
           html: `<div class="${klasser}" style="--dx:${valg.dx ?? 0}px;--dy:${valg.dy ?? 0}px">${html}</div>`,
         }),
         zIndexOffset: (valg.z ?? 0) + (id === valgtId ? 5000 : 0),
@@ -678,6 +682,7 @@ export default function Kart({
         icon: L.divIcon({
           className: "gh-ikon",
           iconSize: [0, 0],
+          iconAnchor: [0, 0],
           html: `<div class="gh-m gh-anker-${anker} ${zoomklasse === "gh-rel" ? "gh-spot-treff" : ""}"><div class="gh-merke ${zoomklasse}" style="${
             kantfarge ? `--t:${kantfarge}` : ""
           }">${esc(tekst)}</div></div>`,
@@ -1125,6 +1130,7 @@ export default function Kart({
             icon: L.divIcon({
               className: "gh-ikon",
               iconSize: [0, 0],
+          iconAnchor: [0, 0],
               html: `<div class="gh-m"><div class="gh-klynge" style="--ring:${klyngering(klynge)}"><b>${medlemmer.length}</b></div></div>`,
             }),
             zIndexOffset: 600,
@@ -1205,6 +1211,7 @@ export default function Kart({
           icon: L.divIcon({
             className: "gh-ikon",
             iconSize: [0, 0],
+          iconAnchor: [0, 0],
             html: `<div class="gh-m gh-spot-treff" style="--t:${kjedefarge}"><div class="gh-sikte"></div><div class="gh-under gh-merke gh-rel">${esc(
               kvalitet,
             )}</div></div>`,
@@ -1268,17 +1275,16 @@ export default function Kart({
       }
     }
 
-    /* Hendelser som ligger oppå hverandre når kartet er zoomet langt ut, skyves fra hverandre. */
+    /* Hendelsessymbolene står alltid nøyaktig på `Hendelse.punkt`: de spres, klynges og forskyves aldri. */
     const hendelsesteder = scenario.hendelser.map((h) => ({
       id: h.identifikasjon.lokalId,
       ...tilSkjerm(tilLatLng(h.punkt.coordinates)),
     }));
-    const hendelseforskyvning = oversikt
-      ? spredning(hendelsesteder, 64, 34, 66)
-      : new Map<string, { dx: number; dy: number }>();
 
     for (const hendelse of scenario.hendelser) {
       const id = hendelse.identifikasjon.lokalId;
+      /* På taktisk nivå viker symbolet for skadested, bygg og tiltak; hendelsen står i toppbanneret. */
+      if (hendelsessymbolSkjult(z, autoGeneralisering, spotpuls.has(id) || lyser.has(id))) continue;
       const posisjon = tilLatLng(hendelse.punkt.coordinates);
       const vurdering = vurderingFor(hendelse, perspektiv);
       const prioritetsfarge = PRIORITETSFARGE[vurdering?.prioritet ?? "ikkeSatt"];
@@ -1288,7 +1294,6 @@ export default function Kart({
         : perspektiv === "felles"
           ? `/prioritet: ${etikett(PRIORITET_HENDELSE, vurdering.prioritet).toLowerCase()} · /kompleksitet: ${etikett(KOMPLEKSITET, vurdering.kompleksitet).toLowerCase()}`
           : `${VURDERINGSNAVN[perspektiv]}: prioritet ${etikett(PRIORITET_HENDELSE, vurdering.prioritet).toLowerCase()}, ${etikett(KOMPLEKSITET, vurdering.kompleksitet).toLowerCase()}`;
-      const forskyvning = hendelseforskyvning.get(id) ?? { dx: 0, dy: 0 };
       /* Uten fast etikett beholder en øvelse det korte merket: øvelser skal alltid varsles tydelig. */
       const kortØvelse = hendelse.øvelse ? `<div class="gh-etikett gh-ovelse">ØVELSE</div>` : "";
       const navn = visEtikett(id)
@@ -1323,7 +1328,7 @@ export default function Kart({
         posisjon,
         symbolHtml({ ...hendelsesnøkkel(hendelse), size: 46, kant: `var(${prioritetsfarge})` }),
         tittel,
-        { z: 1000, ...forskyvning },
+        { z: 1000 },
       ).on("click", flyInn);
 
       /* Navnet er en egen markør under alle symboler, slik at det aldri dekker en ressurs eller klynge. */
@@ -1331,7 +1336,8 @@ export default function Kart({
         icon: L.divIcon({
           className: "gh-ikon",
           iconSize: [0, 0],
-          html: `<div class="gh-m gh-navn ${treffklasse(id)}" style="--dx:${forskyvning.dx}px;--dy:${forskyvning.dy}px"><div class="gh-navn-plass"></div><div class="gh-under gh-stabel">${under}</div></div>`,
+          iconAnchor: [0, 0],
+          html: `<div class="gh-m gh-navn ${treffklasse(id)}"><div class="gh-navn-plass"></div><div class="gh-under gh-stabel">${under}</div></div>`,
         }),
         zIndexOffset: -3000,
         bubblingMouseEvents: false,
@@ -1350,6 +1356,7 @@ export default function Kart({
         icon: L.divIcon({
           className: "gh-ikon",
           iconSize: [0, 0],
+          iconAnchor: [0, 0],
           html: `<div class="gh-m gh-spot-treff"><div class="gh-xray-etikett" style="--pk:var(${
             PAKKEFARGE[valgtEntitet.pakke]
           })">«${valgtEntitet.type}» ${esc(valgtEntitet.umlName)}</div></div>`,
@@ -1375,6 +1382,7 @@ export default function Kart({
             icon: L.divIcon({
               className: "gh-ikon",
               iconSize: [0, 0],
+          iconAnchor: [0, 0],
               html: `<div class="gh-m gh-spot-treff"><div class="gh-spot-ring ${
                 aktiv ? "gh-spot-aktiv" : ""
               }" style="--d:${erHendelse ? 78 : 62}px"></div></div>`,

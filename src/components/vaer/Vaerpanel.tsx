@@ -209,6 +209,32 @@ export function Værpanel({ vær, tidssteg, iLe, hendelsesnavn, onRessurs, onVel
           <X className="size-4" aria-hidden />
         </button>
       </header>
+      <div className="flex items-center gap-2 border-t border-white/10 px-3 py-1.5">
+        <label
+          htmlFor="vaer-hovedbryter"
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-[11.5px] font-semibold"
+        >
+          <Switch
+            id="vaer-hovedbryter"
+            checked={vær.noeLagPå}
+            onCheckedChange={vær.settVisning}
+          />
+          <span className="truncate">Vis vær i kartet</span>
+          <span className="font-mono text-[10px] font-bold uppercase text-muted-foreground">
+            {vær.noeLagPå ? "På" : "Av"}
+          </span>
+        </label>
+        <button
+          type="button"
+          onClick={() => vær.settVisning(false)}
+          disabled={!vær.noeLagPå}
+          title="Slå av all værvisning i kartet"
+          className="flex shrink-0 items-center gap-1 rounded-sm border border-white/20 px-2 py-1 text-[11px] font-semibold hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40 disabled:hover:bg-transparent"
+        >
+          <X className="size-3.5" aria-hidden />
+          Slå av vær
+        </button>
+      </div>
 
       {!sammenlagt && (
         <div className="flex min-h-0 flex-col gap-3 overflow-y-auto border-t border-white/10 px-3 py-2.5">

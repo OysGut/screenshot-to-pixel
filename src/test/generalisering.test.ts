@@ -142,3 +142,53 @@ describe("sammendrag", () => {
     );
   });
 });
+
+describe("hendelsessymbolet på taktisk detaljnivå", () => {
+  it("skjules fra zoom 14 og vises igjen til og med zoom 13", async () => {
+    const { hendelsessymbolSkjult } = await import("@/lib/generalisering");
+    expect(hendelsessymbolSkjult(14, true, false)).toBe(true);
+    expect(hendelsessymbolSkjult(17, true, false)).toBe(true);
+    expect(hendelsessymbolSkjult(13, true, false)).toBe(false);
+    expect(hendelsessymbolSkjult(9, true, false)).toBe(false);
+  });
+
+  it("vises uten auto-generalisering og for treff fra datamodellen", async () => {
+    const { hendelsessymbolSkjult } = await import("@/lib/generalisering");
+    expect(hendelsessymbolSkjult(15, false, false)).toBe(false);
+    expect(hendelsessymbolSkjult(15, true, true)).toBe(false);
+  });
+});
+
+describe("toppbanner for aktiv hendelse", () => {
+  const finn = (navn: string) => {
+    const hendelse = ringerikeScenario.hendelser.find((h) => h.betegnelse?.includes(navn));
+    if (!hendelse) throw new Error(navn);
+    return hendelse;
+  };
+
+  it("viser klasse, kodeverdi og felles utledet vurdering", async () => {
+    const { hendelsesbanner } = await import("@/lib/hendelsesbanner");
+    const skogbrann = finn("Skogbrann Eggemoen");
+    const banner = hendelsesbanner(skogbrann, "felles");
+    expect(banner.typetekst).toBe("Naturhendelse · skogGressMarkbrann");
+    expect(banner.prioritet).toBe(skogbrann.prioritet);
+    expect(banner.vurderingstekst).toMatch(/^Felles \/prioritet: .+ · \/kompleksitet: .+$/);
+    expect(hendelsesbanner(finn("Avsporing"), "felles").typetekst).toBe("Ulykke · jernbaneulykke");
+  });
+
+  it("viser etatens egen vurdering, eller at den mangler", async () => {
+    const { hendelsesbanner } = await import("@/lib/hendelsesbanner");
+    const skogbrann = finn("Skogbrann Eggemoen");
+    for (const aktør of ["politi", "brann", "helse", "HRS"] as const) {
+      const egen = skogbrann.aktørPerspektiv.find((p) => p.aktør === aktør);
+      const banner = hendelsesbanner(skogbrann, aktør);
+      if (egen) {
+        expect(banner.prioritet).toBe(egen.prioritet);
+        expect(banner.vurderingstekst).not.toContain("ikke vurdert");
+      } else {
+        expect(banner.prioritet).toBe("ikkeSatt");
+        expect(banner.vurderingstekst).toContain("ikke vurdert");
+      }
+    }
+  });
+});
