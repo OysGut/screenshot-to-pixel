@@ -78,7 +78,7 @@ describe("utledede egenskaper", () => {
   });
 
   it("utleder posisjonskvalitet eksakt for savnet passasjer fra droneobservasjonen", () => {
-    const savnet = ringerikeScenario.objekter.find((o) => o.kommentar === "Savnet passasjer i sjokk");
+    const savnet = ringerikeScenario.objekter.find((o) => o.kommentar === "Savnet passasjer i sjokk (dummy)");
     expect(savnet?.posisjonskvalitet).toBe("eksakt");
     expect(savnet?.posisjon).toEqual({ type: "Point", coordinates: [10.3208, 60.1829] });
   });

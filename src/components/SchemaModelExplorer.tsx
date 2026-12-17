@@ -1,3 +1,4 @@
+import { DummyText } from "@/components/DummyText";
 import {
   ArrowRight,
   Columns2,
@@ -54,7 +55,9 @@ function Kontekststripe({ scenario, register }: { scenario: Scenario; register: 
         {liveObject ? (
           <p data-testid="live-objekt" className="min-w-0">
             Valgt i løsningen:{" "}
-            <span className="font-semibold text-foreground">{liveObject.tittel}</span>{" "}
+            <span className="font-semibold text-foreground">
+              <DummyText text={liveObject.tittel} />
+            </span>{" "}
             <code className="font-mono text-(--spot)">
               {finnEntitet(liveObject.entityId)?.pakke}::{liveObject.entityId}
             </code>{" "}

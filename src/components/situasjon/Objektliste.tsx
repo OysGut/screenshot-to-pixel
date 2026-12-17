@@ -1,3 +1,4 @@
+import { DummyText } from "@/components/DummyText";
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { POSISJONSKVALITET, TYPE_OBJECT, etikett } from "@/data/codelists";
@@ -45,7 +46,7 @@ export function Objektliste({ scenario, valgtId, onFokus }: ObjektlisteProps) {
           />
           <span className="min-w-0">
             <span className="block text-[13px] font-semibold leading-snug text-foreground">
-              {objekt.kommentar ?? etikett(TYPE_OBJECT, objekt.typeObjekt)}
+              <DummyText text={objekt.kommentar ?? etikett(TYPE_OBJECT, objekt.typeObjekt)} />
             </span>
             <span className="mt-1 flex flex-wrap items-center gap-1 text-[11px] leading-none">
               <span className="rounded-sm bg-secondary px-1.5 py-0.5 font-semibold text-foreground">
@@ -78,7 +79,7 @@ export function Objektliste({ scenario, valgtId, onFokus }: ObjektlisteProps) {
                     <SchemaSymbol {...OBSERVASJONSNØKKEL} size={18} kant="var(--kart-objekt)" />
                     <span className="min-w-0 flex-1 truncate text-[11px] text-foreground">
                       <span className="font-mono text-muted-foreground">Observasjon ← </span>
-                      {kilde.etikett}
+                      <DummyText text={kilde.etikett} />
                     </span>
                     <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
                       {observasjon.posisjonskvalitet ?? "ikkeSatt"}
@@ -131,7 +132,7 @@ export function Objektliste({ scenario, valgtId, onFokus }: ObjektlisteProps) {
                   Objektgruppe
                 </span>
                 <span className="block text-sm font-semibold leading-snug text-foreground">
-                  {gruppe.navn}
+                  <DummyText text={gruppe.navn} />
                 </span>
                 <span className="block text-[11px] text-muted-foreground">
                   {medlemmer.length} objekter

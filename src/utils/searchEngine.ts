@@ -5,6 +5,8 @@ import {
   FARGEKODE_BYGG,
   POSISJONSKVALITET,
   STATUS,
+  TYPE_ANNEN_RESSURS,
+  TYPE_DRONE,
   TYPE_EKSPERT,
   TYPE_FARESONE,
   TYPE_KONTEKST,
@@ -13,14 +15,18 @@ import {
   TYPE_ROLLE,
   TYPE_RUTE,
   TYPE_TILTAKSLOKASJON,
+  TYPE_TRANSPORTMIDDEL,
   etikett,
   finnKodeverdi,
+  type Kodeliste,
 } from "@/data/codelists";
+import { DUMMYMERKE, erDummy, medDummy, utenDummy } from "@/lib/dummy";
 import { hendelsestall } from "@/lib/generalisering";
 import { avstandMeter, observasjonerFor, observasjonskilde } from "@/lib/observasjonskjede";
 import {
   alleKoordinater,
   hendelsestype,
+  kodelisteFor,
   ressurstype,
   vurderingFor,
   type Perspektiv,
@@ -320,6 +326,14 @@ interface Fellestreff {
   punkt: GeoJSON.Position | null;
   avstand: Avstand | null;
   poeng: number;
+  /** Feltet i modellen som ga treffet, når søket ikke traff i selve tittelen. */
+  treffI: Treffforklaring | null;
+}
+
+export interface Treffforklaring {
+  /** Slik feltet heter i modellen, f.eks. `Ressurs.utstyr (åpen kodeliste)`. */
+  felt: string;
+  verdi: string;
 }
 
 export interface Ressurstreff extends Fellestreff {
@@ -441,10 +455,56 @@ function representativtPunkt(geometri: GeoJSON.Geometry): GeoJSON.Position | nul
 export const erLedig = (r: Pick<Ressurs, "tilgjengelighetOps" | "tilgjengelighetHendelse">) =>
   r.tilgjengelighetOps === "ledig" || r.tilgjengelighetHendelse === "ledig";
 
+/** En tekst som hører til et navngitt felt i modellen, slik at et treff kan forklares. */
+interface Felttekst {
+  felt: string;
+  verdi: string | undefined;
+  /** Mer tekst som skal gi treff på feltet, f.eks. den norske etiketten til en kode. */
+  søk?: string;
+}
+
+interface Søkefelt {
+  felt: string;
+  verdi: string;
+  ord: string[];
+}
+
 interface Kandidat {
   treff: Treff;
   tittelord: string[];
   ord: string[];
+  /** De navngitte feltene, i den rekkefølgen de foretrekkes som forklaring. */
+  felt: Søkefelt[];
+}
+
+export const FELT_KOMMENTAR = "Fellesegenskaper.kommentar";
+export const FELT_UTSTYR = "Ressurs.utstyr (åpen kodeliste)";
+export const FELT_LOKALITETSTYPE = "Hendelse.lokalitetstype (åpen kodeliste)";
+export const FELT_SYNONYM = "operativt synonym";
+
+const felttekst = (felt: string, verdi: string | undefined): Felttekst => ({ felt, verdi });
+
+/** En verdi fra en kodeliste i standarden. Både kodenavnet og etiketten gir treff. */
+const kodefelt = (liste: Kodeliste, kode: string | undefined): Felttekst => ({
+  felt: `${liste.navn} (standard)`,
+  verdi: kode,
+  ...(kode ? { søk: etikett(liste, kode) } : {}),
+});
+
+const UTDRAG_TEGN = 56;
+
+/** Kort utdrag rundt ordet som traff. Et `(dummy)`-merke på slutten beholdes alltid. */
+export function utdrag(verdi: string, ord: string): string {
+  const ren = utenDummy(verdi);
+  if (ren.length <= UTDRAG_TEGN) return verdi;
+  const treffsted = Math.max(
+    0,
+    ...former(norm(ord)).map((form) => norm(ren).indexOf(form)),
+  );
+  const start = Math.max(0, Math.min(treffsted - 16, ren.length - UTDRAG_TEGN));
+  const slutt = start + UTDRAG_TEGN;
+  const kutt = `${start > 0 ? "…" : ""}${ren.slice(start, slutt).trim()}${slutt < ren.length ? "…" : ""}`;
+  return erDummy(verdi) ? medDummy(kutt) : kutt;
 }
 
 /** Alle søkbare objekter med ferdig utfylte beslutningskort. Rangeringen settes i `søk`. */
@@ -468,14 +528,32 @@ function kandidater(k: Søkekontekst): Kandidat[] {
       punkt,
       avstand: punkt && k.origo ? avstandOgRetning(k.origo, punkt) : null,
       poeng: 0,
+      treffI: null,
     };
   };
-  const leggTil = (treff: Treff, tekster: (string | undefined)[], ekstraord: string[] = []) =>
+  const leggTil = (
+    treff: Treff,
+    tekster: (string | undefined | Felttekst)[],
+    ekstraord: string[] = [],
+  ) => {
+    const felt: Søkefelt[] = [
+      ...tekster.flatMap((t): Søkefelt[] =>
+        typeof t === "object" && t.verdi
+          ? [{ felt: t.felt, verdi: t.verdi, ord: søkeord(`${t.verdi} ${t.søk ?? ""}`) }]
+          : [],
+      ),
+      ...ekstraord.map((ord) => ({ felt: FELT_SYNONYM, verdi: ord, ord: søkeord(ord) })),
+    ];
     liste.push({
       treff,
       tittelord: søkeord(treff.tittel),
-      ord: [...tekster.flatMap((t) => (t ? søkeord(t) : [])), ...ekstraord.flatMap(søkeord)],
+      ord: [
+        ...tekster.flatMap((t) => (typeof t === "string" ? søkeord(t) : [])),
+        ...felt.flatMap((f) => f.ord),
+      ],
+      felt,
     });
+  };
 
   for (const r of s.ressurser) {
     const base = felles(r.identifikasjon.lokalId, "Ressurs", r.ressursID, r.posisjon);
@@ -497,16 +575,16 @@ function kandidater(k: Søkekontekst): Kandidat[] {
         vindgrense: k.vindkast === null ? null : vindgrense(r, k.vindkast),
       },
       [
-        r.ressursType,
+        felttekst("klasse (standard)", r.ressursType),
         typenavn,
-        "type" in r ? r.type : "",
-        r.ressursType === "Personell" ? `${r.rolle ?? ""} ${r.typeEkspert ?? ""}` : "",
-        r.ressursType === "Personell" && r.rolle ? etikett(TYPE_ROLLE, r.rolle) : "",
-        r.ressursType === "Drone" ? r.dronetype : "",
-        r.aktør,
-        etikett(AKTØR, r.aktør),
-        r.kommentar,
-        ...r.utstyr,
+        r.ressursType === "Transportmiddel" ? kodefelt(TYPE_TRANSPORTMIDDEL, r.type) : "",
+        r.ressursType === "AnnenRessurs" ? kodefelt(TYPE_ANNEN_RESSURS, r.type) : "",
+        r.ressursType === "Personell" ? kodefelt(TYPE_ROLLE, r.rolle) : "",
+        r.ressursType === "Personell" ? kodefelt(TYPE_EKSPERT, r.typeEkspert) : "",
+        r.ressursType === "Drone" ? kodefelt(TYPE_DRONE, r.dronetype) : "",
+        kodefelt(AKTØR, r.aktør),
+        ...r.utstyr.map((utstyr) => felttekst(FELT_UTSTYR, utstyr)),
+        felttekst(FELT_KOMMENTAR, r.kommentar),
         "ressurs",
       ],
       ressursord(r),
@@ -535,12 +613,11 @@ function kandidater(k: Søkekontekst): Kandidat[] {
         rute: t.typeRute === "enveis" ? "Enveis ➔" : t.typeRute === "toveis" ? "Toveis ⇄" : null,
       },
       [
-        t.type,
-        t.typeFaresone,
-        t.typeRute ? etikett(TYPE_RUTE, t.typeRute) : "",
-        t.aktør,
-        etikett(AKTØR, t.aktør),
-        t.kommentar,
+        kodefelt(TYPE_TILTAKSLOKASJON, t.type),
+        kodefelt(TYPE_FARESONE, t.typeFaresone),
+        kodefelt(TYPE_RUTE, t.typeRute),
+        kodefelt(AKTØR, t.aktør),
+        felttekst(FELT_KOMMENTAR, t.kommentar),
         "tiltak tiltakslokasjon",
       ],
       tiltaksord(t),
@@ -563,10 +640,15 @@ function kandidater(k: Søkekontekst): Kandidat[] {
       [
         type.klasse,
         type.undertype,
-        h.hendelsesType,
-        h.lokalitetstype,
-        h.beskrivelse,
-        h.kommentar,
+        felttekst("klasse (standard)", h.hendelsesType),
+        ...Object.entries(h).flatMap(([nøkkel, verdi]): Felttekst[] => {
+          if (nøkkel === "hendelsesType" || !nøkkel.endsWith("Type")) return [];
+          const kodeliste = kodelisteFor(h.hendelsesType, nøkkel);
+          return kodeliste && typeof verdi === "string" ? [kodefelt(kodeliste, verdi)] : [];
+        }),
+        felttekst(FELT_LOKALITETSTYPE, h.lokalitetstype),
+        felttekst("Hendelse.beskrivelse", h.beskrivelse),
+        felttekst(FELT_KOMMENTAR, h.kommentar),
         h.øvelse ? "øvelse" : "",
         "hendelse",
       ],
@@ -607,7 +689,12 @@ function kandidater(k: Søkekontekst): Kandidat[] {
         kildetype: nyeste ? observasjonskilde(s, nyeste).type : null,
         observert: nyeste?.observasjonTilTid ?? null,
       },
-      [o.typeObjekt, o.kommentar, ...observasjoner.map((obs) => obs.kommentar), "observasjon"],
+      [
+        kodefelt(TYPE_OBJECT, o.typeObjekt),
+        felttekst(FELT_KOMMENTAR, o.kommentar),
+        ...observasjoner.map((obs) => felttekst(`Observasjon · ${FELT_KOMMENTAR}`, obs.kommentar)),
+        "observasjon",
+      ],
     );
   }
 
@@ -641,7 +728,12 @@ function kandidater(k: Søkekontekst): Kandidat[] {
         iVindsektor: koordinater.some((punkt) => k.sektorer.some((sektor) => iLe(sektor, punkt))),
         strømFrakoblet: kt.type === "spenningsløsKraftledning",
       },
-      [kt.type, kt.aktør, etikett(AKTØR, kt.aktør), kt.kommentar, "kontekst"],
+      [
+        kodefelt(TYPE_KONTEKST, kt.type),
+        kodefelt(AKTØR, kt.aktør),
+        felttekst(FELT_KOMMENTAR, kt.kommentar),
+        "kontekst",
+      ],
       kontekstord(kt),
     );
   }
@@ -665,7 +757,11 @@ function kandidater(k: Søkekontekst): Kandidat[] {
         undertittel: typenavn,
         side: null,
       },
-      [l.typeReferansesystem, typenavn, l.kommentar, "referansesystem"],
+      [
+        kodefelt(TYPE_REFERANSESYSTEM, l.typeReferansesystem),
+        felttekst(FELT_KOMMENTAR, l.kommentar),
+        "referansesystem",
+      ],
     );
     if (l.typeReferansesystem === "rutenett") {
       for (const rute of l.referanseruter)
@@ -704,7 +800,7 @@ function kandidater(k: Søkekontekst): Kandidat[] {
             undertittel: l.navn,
             side: side.bygningsSide,
           },
-          [side.bygningsSide, "vegg side byggside bygg fargekode"],
+          [kodefelt(FARGEKODE_BYGG, side.bygningsSide), "vegg side byggside bygg fargekode"],
           SIDEORD[side.bygningsSide],
         );
       }
@@ -733,6 +829,43 @@ function ordpoeng(ord: string, kandidat: Kandidat): number {
     vurder(form.length <= 2 ? kandidat.ord.filter((o) => o === form) : kandidat.ord, 0);
   }
   return best;
+}
+
+/** Poeng for ordet i én ordliste. `kunHelt` krever helt ord for søk på ett og to tegn. */
+function listepoeng(ord: string, liste: readonly string[], kunHelt: boolean): number {
+  let best = 0;
+  for (const form of former(ord)) {
+    for (const kandidatord of liste) {
+      let poeng = 0;
+      if (kandidatord === form) poeng = HELT_ORD;
+      else if (kunHelt && form.length <= 2) poeng = 0;
+      else if (kandidatord.startsWith(form)) poeng = FORSTAVELSE;
+      else if (form.length >= 3 && kandidatord.includes(form)) poeng = DELSTRENG;
+      if (poeng > 0) best = Math.max(best, poeng - (form !== ord ? 0.5 : 0));
+    }
+  }
+  return best;
+}
+
+/**
+ * Feltet som forklarer treffet: det første søkeordet som ikke står i tittelen, og det navngitte
+ * feltet der ordet treffer best. null når tittelen alene forklarer treffet.
+ */
+function treffforklaring(ord: readonly string[], kandidat: Kandidat): Treffforklaring | null {
+  for (const enkeltord of ord) {
+    if (listepoeng(enkeltord, kandidat.tittelord, false) > 0) continue;
+    let beste: Søkefelt | null = null;
+    let høyest = 0;
+    for (const felt of kandidat.felt) {
+      const poeng = listepoeng(enkeltord, felt.ord, true);
+      if (poeng > høyest) {
+        beste = felt;
+        høyest = poeng;
+      }
+    }
+    if (beste) return { felt: beste.felt, verdi: utdrag(beste.verdi, enkeltord) };
+  }
+  return null;
 }
 
 const FILTERTEST: Record<Exclude<Hurtigfilter, "nærmest">, (t: Treff) => boolean> = {
@@ -767,10 +900,13 @@ export function søk(
 ): Søkeresultat {
   const intensjoner = new Set<Intensjon>();
   const ord: string[] = [];
-  for (const rå of norm(spørring).split(/\s+/).filter(Boolean)) {
+  /* Et innlimt navn som «A-09 (dummy)» skal treffe: merket og tegnsetting rundt ordene teller ikke. */
+  for (const rått of norm(spørring).replaceAll(DUMMYMERKE, " ").split(/\s+/)) {
+    const rå = rått.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+    if (!rå) continue;
     const intensjon = INTENSJONSORD[rå];
     if (intensjon) intensjoner.add(intensjon);
-    else ord.push(rå.replace(/^-+|-+$/g, "") || rå);
+    else ord.push(rå);
   }
   const aktive = new Set(filtre);
   if (intensjoner.has("ledige")) aktive.add("ledige");
@@ -799,7 +935,7 @@ export function søk(
     if (!passer) continue;
     /* Enkeltruter og byggsider vises bare når brukeren søker etter dem, ikke i hurtigfiltrene. */
     if (ord.length === 0 && (treff.slag === "rute" || treff.slag === "byggside")) continue;
-    funnet.push({ ...treff, poeng });
+    funnet.push({ ...treff, poeng, treffI: treffforklaring(ord, kandidat) });
   }
 
   const nærmest = aktive.has("nærmest");

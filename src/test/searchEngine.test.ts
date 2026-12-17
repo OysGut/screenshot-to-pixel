@@ -57,10 +57,10 @@ describe("avstand, retning og ETA", () => {
   });
 
   it("regner ~55 km/t med veifaktor 1,3 for kjøretøy, 180 km/t for helikopter og 45 km/t for drone", () => {
-    expect(etaMinutter(ressurs("A-09"), 5500)).toBe(8);
-    expect(etaMinutter(ressurs("LN-OHE"), 30_000)).toBe(10);
-    expect(etaMinutter(ressurs("P-DRONE-1"), 3000)).toBe(Math.round((3 / DRONE_KMT) * 60));
-    expect(etaMinutter(ressurs("SF-DEPOT-1"), 3000)).toBeNull();
+    expect(etaMinutter(ressurs("A-09 (dummy)"), 5500)).toBe(8);
+    expect(etaMinutter(ressurs("LN-OHE (dummy)"), 30_000)).toBe(10);
+    expect(etaMinutter(ressurs("P-DRONE-1 (dummy)"), 3000)).toBe(Math.round((3 / DRONE_KMT) * 60));
+    expect(etaMinutter(ressurs("SF-DEPOT-1 (dummy)"), 3000)).toBeNull();
     expect(formaterEta(3)).toBe("~3 min");
   });
 });
@@ -77,12 +77,12 @@ describe("synonymer og intensjoner", () => {
     const treff = finn("politi");
     expect(treff.some((t) => t.slag === "ressurs" && t.ressurs.aktør === "politi")).toBe(true);
     expect(treff.some((t) => t.slag === "tiltak" && t.tiltak.aktør === "politi")).toBe(true);
-    expect(ressurser(finn("politibil")).map((t) => t.tittel).sort()).toEqual(["P-01", "P-14", "P-22"]);
+    expect(ressurser(finn("politibil")).map((t) => t.tittel).sort()).toEqual(["P-01 (dummy)", "P-14 (dummy)", "P-22 (dummy)"]);
   });
 
   it("«helikopter» gir helikopterressursen og helikopterlandingsplassen", () => {
     const treff = finn("helikopter");
-    expect(treff.some((t) => t.tittel === "LN-OHE")).toBe(true);
+    expect(treff.some((t) => t.tittel === "LN-OHE (dummy)")).toBe(true);
     expect(treff.some((t) => t.slag === "tiltak" && t.tiltak.type === "helikopterlandingsplass")).toBe(true);
   });
 
@@ -103,17 +103,17 @@ describe("synonymer og intensjoner", () => {
           t.ressurs.tilgjengelighetOps === "ledig" || t.ressurs.tilgjengelighetHendelse === "ledig",
         ).toBe(true);
     }
-    expect(finn("ledig ambulanse").map((t) => t.tittel)).toEqual(["A-09"]);
+    expect(finn("ledig ambulanse").map((t) => t.tittel)).toEqual(["A-09 (dummy)"]);
     /* P-14 er delvis tilgjengelig i utgangspunktet og kommer først med når OPS setter den ledig. */
-    expect(finn("ledig politi").map((t) => t.tittel)).not.toContain("P-14");
+    expect(finn("ledig politi").map((t) => t.tittel)).not.toContain("P-14 (dummy)");
     const medLedigPoliti: Scenario = {
       ...ringerikeScenario,
       ressurser: ringerikeScenario.ressurser.map((r) =>
-        r.ressursID === "P-14" ? { ...r, tilgjengelighetOps: "ledig" } : r,
+        r.ressursID === "P-14 (dummy)" ? { ...r, tilgjengelighetOps: "ledig" } : r,
       ),
     };
     const ledigPoliti = finn("ledig politi", [], kontekst(medLedigPoliti));
-    expect(ledigPoliti.map((t) => t.tittel)).toContain("P-14");
+    expect(ledigPoliti.map((t) => t.tittel)).toContain("P-14 (dummy)");
     expect(ledigPoliti.every((t) => t.slag === "ressurs" && t.ressurs.aktør === "politi")).toBe(true);
   });
 
@@ -129,7 +129,7 @@ describe("synonymer og intensjoner", () => {
   });
 
   it("«B2», «A1», «rød vegg» og «framside» treffer rett i LokaltReferansesystem", () => {
-    expect(finn("B2")[0]).toMatchObject({ slag: "rute", tittel: "Rute B2", undertittel: "Rutenett Eggemoen sør" });
+    expect(finn("B2")[0]).toMatchObject({ slag: "rute", tittel: "Rute B2", undertittel: "Rutenett Eggemoen sør (dummy)" });
     expect(finn("a1")[0]).toMatchObject({ slag: "rute", tittel: "Rute A1" });
     const rød = finn("rød vegg");
     expect(rød).toHaveLength(2);
@@ -169,7 +169,7 @@ describe("rangering og hurtigfiltre", () => {
       ringerikeScenario.tiltakslokasjoner.filter((t) => t.bevarÅsted).length,
     );
     expect(finn("", ["sårbare"]).map((t) => t.slag)).toEqual(["kontekst"]);
-    expect(finn("", ["eksperter"]).map((t) => t.tittel)).toContain("FL-BRANN");
+    expect(finn("", ["eksperter"]).map((t) => t.tittel)).toContain("FL-BRANN (dummy)");
     const arkiverte = finn("", ["arkiverte"]);
     expect(arkiverte.length).toBeGreaterThan(0);
     expect(arkiverte.every((t) => t.arkivert)).toBe(true);
@@ -187,27 +187,27 @@ describe("rangering og hurtigfiltre", () => {
 
 describe("beslutningskort", () => {
   it("merker frie ressurser, og tilordning fjerner merket", () => {
-    const fri = ressurser(finn("A-09"))[0];
-    expect(fri).toMatchObject({ tittel: "A-09", fri: true, ledig: true });
+    const fri = ressurser(finn("A-09 (dummy)"))[0];
+    expect(fri).toMatchObject({ tittel: "A-09 (dummy)", fri: true, ledig: true });
     const s: Scenario = {
       ...ringerikeScenario,
       ressurser: ringerikeScenario.ressurser.map((r) =>
-        r.ressursID === "A-09" ? tilordnetHendelse(r, skogbrann.identifikasjon.lokalId) : r,
+        r.ressursID === "A-09 (dummy)" ? tilordnetHendelse(r, skogbrann.identifikasjon.lokalId) : r,
       ),
     };
-    expect(ressurser(finn("A-09", [], kontekst(s)))[0]).toMatchObject({ fri: false, ledig: true });
+    expect(ressurser(finn("A-09 (dummy)", [], kontekst(s)))[0]).toMatchObject({ fri: false, ledig: true });
   });
 
   it("varsler vindgrense for drone og helikopter fra vindkastene på valgt tidssteg", () => {
     const tørke = tørkeserie();
-    expect(vindgrense(ressurs("P-DRONE-1"), værVed(tørke, "nå").vindkast)?.status).toBe("gul");
-    expect(vindgrense(ressurs("P-DRONE-1"), værVed(tørke, "+3t").vindkast)?.status).toBe("rød");
-    expect(vindgrense(ressurs("LN-OHE"), værVed(tørke, "nå").vindkast)).toBeNull();
-    expect(vindgrense(ressurs("LN-OHE"), værVed(tørke, "+3t").vindkast)?.status).toBe("gul");
-    expect(vindgrense(ressurs("P-01"), 30)).toBeNull();
+    expect(vindgrense(ressurs("P-DRONE-1 (dummy)"), værVed(tørke, "nå").vindkast)?.status).toBe("gul");
+    expect(vindgrense(ressurs("P-DRONE-1 (dummy)"), værVed(tørke, "+3t").vindkast)?.status).toBe("rød");
+    expect(vindgrense(ressurs("LN-OHE (dummy)"), værVed(tørke, "nå").vindkast)).toBeNull();
+    expect(vindgrense(ressurs("LN-OHE (dummy)"), værVed(tørke, "+3t").vindkast)?.status).toBe("gul");
+    expect(vindgrense(ressurs("P-01 (dummy)"), 30)).toBeNull();
     expect(ressurser(finn("drone"))[0]?.vindgrense).toBeNull();
     const medVær = kontekst(ringerikeScenario, { vindkast: 16.2 });
-    expect(ressurser(finn("P-DRONE-1", [], medVær))[0]?.vindgrense?.status).toBe("rød");
+    expect(ressurser(finn("P-DRONE-1 (dummy)", [], medVær))[0]?.vindgrense?.status).toBe("rød");
   });
 
   it("merker kontekst i aktiv vindsektor og viser avstand til nærmeste skadested", () => {

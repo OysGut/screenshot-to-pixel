@@ -150,7 +150,7 @@ describe("fra datamodell til kart", () => {
 
   it("Drone.synsfelt treffer dronen med synsfelt", () => {
     const treff = ider({ entityId: "Drone", attributeName: "synsfelt" });
-    expect(treff.map((id) => register.get(id)?.tittel)).toEqual(["P-DRONE-1"]);
+    expect(treff.map((id) => register.get(id)?.tittel)).toEqual(["P-DRONE-1 (dummy)"]);
   });
 
   it("Hendelse.øvelse treffer bare øvelsen", () => {

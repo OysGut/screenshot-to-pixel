@@ -1,3 +1,4 @@
+import { DummyText } from "@/components/DummyText";
 import type { ReactNode } from "react";
 import {
   ArrowUp,
@@ -72,7 +73,9 @@ export function Toppfelt({
           <div role="alert" className="ovelsesstriper flex items-center justify-center px-4 py-2">
             <p className="flex flex-wrap items-center justify-center gap-x-3 rounded-sm bg-varsel-svart px-4 py-1 text-center text-sm font-bold tracking-widest text-varsel">
               <span>ØVELSE · ØVELSE · ØVELSE</span>
-              <span className="font-medium tracking-normal text-foreground">{øvelse}</span>
+              <span className="font-medium tracking-normal text-foreground">
+                <DummyText text={øvelse} />
+              </span>
             </p>
           </div>
         </SchemaSpotlight>

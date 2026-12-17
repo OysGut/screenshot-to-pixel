@@ -1,3 +1,4 @@
+import { DummyText } from "@/components/DummyText";
 import { SchemaSpotlight } from "@/components/SchemaSpotlight";
 import {
   OBSERVASJONSKVALITET,
@@ -69,10 +70,12 @@ function Kildeboks({
         kilde.observatør && (
           <dl className="mt-1.5 grid grid-cols-[132px_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
             <dt className="font-mono">kontaktinformasjon</dt>
-            <dd className="text-foreground">{kilde.observatør.kontaktinformasjon}</dd>
+            <dd className="text-foreground">
+              <DummyText text={kilde.observatør.kontaktinformasjon} />
+            </dd>
             <dt className="font-mono">virksomhet</dt>
             <dd className="text-foreground">
-              {kilde.observatør.virksomhet ?? "Ikke angitt (publikum)"}
+              <DummyText text={kilde.observatør.virksomhet ?? "Ikke angitt (publikum)"} />
             </dd>
             <dt className="font-mono">OPSoperatør</dt>
             <dd>
@@ -171,7 +174,7 @@ function Observasjonskort({
       </dl>
       {observasjon.kommentar && (
         <p className="mt-1.5 text-[11px] italic leading-snug text-muted-foreground">
-          {observasjon.kommentar}
+          <DummyText text={observasjon.kommentar} />
         </p>
       )}
       <button
@@ -234,9 +237,13 @@ export function Objekttillegg({
           </div>
         </dl>
         <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
-          {styrende && styrendeKilde
-            ? `Styres av observasjonen fra ${styrendeKilde.etikett} kl. ${formaterKlokke(styrende.observasjonTilTid)}, som har best posisjonskvalitet av ${observasjoner.length} ${observasjoner.length === 1 ? "observasjon" : "observasjoner"}. Ved lik kvalitet vinner den nyeste.`
-            : "Ingen observasjon har angitt objektets posisjon."}
+          <DummyText
+            text={
+              styrende && styrendeKilde
+                ? `Styres av observasjonen fra ${styrendeKilde.etikett} kl. ${formaterKlokke(styrende.observasjonTilTid)}, som har best posisjonskvalitet av ${observasjoner.length} ${observasjoner.length === 1 ? "observasjon" : "observasjoner"}. Ved lik kvalitet vinner den nyeste.`
+                : "Ingen observasjon har angitt objektets posisjon."
+            }
+          />
         </p>
       </section>
       </SchemaSpotlight>
@@ -307,7 +314,11 @@ export function Objektgruppetillegg({
                 />
                 <span className="min-w-0">
                   <span className="block text-xs font-semibold leading-snug text-foreground">
-                    {objekt.kommentar ?? register.get(objekt.identifikasjon.lokalId)?.tittel}
+                    <DummyText
+                      text={
+                        objekt.kommentar ?? register.get(objekt.identifikasjon.lokalId)?.tittel ?? ""
+                      }
+                    />
                   </span>
                   <span className="block font-mono text-[10px] text-muted-foreground">
                     typeObjekt: {objekt.typeObjekt} · /posisjonskvalitet: {objekt.posisjonskvalitet}

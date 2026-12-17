@@ -1,3 +1,6 @@
+import { DummyText } from "@/components/DummyText";
+import { ÅPNE_KODELISTER } from "@/lib/dummy";
+import { Kodetekst } from "./Skjemamerknader";
 import type * as GeoJSON from "geojson";
 import { useEffect, useState, type ReactNode } from "react";
 import { Check, Copy, MousePointerClick, PanelRightClose } from "lucide-react";
@@ -174,10 +177,12 @@ export function Inspeksjonspanel({ oppføring, onLukk, ...detaljprops }: PanelPr
                 {oppføring.klasse}
               </p>
               <h2 className="text-base font-semibold leading-snug text-foreground">
-                {oppføring.tittel}
+                <DummyText text={oppføring.tittel} />
               </h2>
               {oppføring.undertittel && (
-                <p className="mt-0.5 text-xs text-muted-foreground">{oppføring.undertittel}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  <DummyText text={oppføring.undertittel} />
+                </p>
               )}
             </>
           ) : (
@@ -263,6 +268,18 @@ function Rad({
   );
 }
 
+/** Diskré merknad ved verdier fra en kodeliste standarden ikke har fylt ut. */
+function Åpenkodeliste({ liste }: { liste: keyof typeof ÅPNE_KODELISTER }) {
+  return (
+    <p
+      data-testid={`apen-kodeliste-${liste}`}
+      className="mt-1 text-[11px] leading-snug text-muted-foreground"
+    >
+      <Kodetekst tekst={ÅPNE_KODELISTER[liste]} />
+    </p>
+  );
+}
+
 function Kodevisning({ klasse, nøkkel, kode }: { klasse: string; nøkkel: string; kode: string }) {
   const liste = kodelisteFor(klasse, nøkkel);
   const verdi = liste ? finnKodeverdi(liste, kode) : undefined;
@@ -342,7 +359,13 @@ function Detaljer({
       return <span className="font-mono text-xs">{geometritekst(innhold)}</span>;
     if (erTidspunkt(innhold)) return formaterTid(innhold);
     if (typeof innhold === "string") {
-      if (!kodelisteFor(klasse, nøkkel)) return innhold;
+      if (!kodelisteFor(klasse, nøkkel))
+        return (
+          <>
+            <DummyText text={innhold} />
+            {nøkkel === "lokalitetstype" && <Åpenkodeliste liste="Lokalitetstype" />}
+          </>
+        );
       return (
         <>
           <Kodevisning klasse={klasse} nøkkel={nøkkel} kode={innhold} />
@@ -390,11 +413,16 @@ function Detaljer({
       }
       if (innhold.every((element) => typeof element === "string")) {
         return (
-          <ul className="list-inside list-disc">
-            {innhold.map((element) => (
-              <li key={String(element)}>{String(element)}</li>
-            ))}
-          </ul>
+          <>
+            <ul className="list-inside list-disc">
+              {innhold.map((element) => (
+                <li key={String(element)}>
+                  <DummyText text={String(element)} />
+                </li>
+              ))}
+            </ul>
+            {nøkkel === "utstyr" && <Åpenkodeliste liste="TypeUtstyr" />}
+          </>
         );
       }
       return (

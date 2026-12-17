@@ -1,3 +1,4 @@
+import { erDummy, medDummy } from "@/lib/dummy";
 import {
   Suspense,
   useSyncExternalStore,
@@ -475,7 +476,8 @@ function Løsning({
           const id = k.identifikasjon.lokalId;
           /* Kommentaren åpner med stedsnavnet; typen alene sier ikke hvilket objekt det gjelder. */
           const navn = k.kommentar?.split(/[./]/)[0]?.trim();
-          return { id, tittel: navn || (register.get(id)?.tittel ?? "Sårbart objekt") };
+          const merket = navn && erDummy(k.kommentar ?? "") ? medDummy(navn) : navn;
+          return { id, tittel: merket || (register.get(id)?.tittel ?? "Sårbart objekt") };
         }),
     [aktivt.kontekster, viftehendelseId, sektorer, register],
   );

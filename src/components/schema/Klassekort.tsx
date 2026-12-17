@@ -1,3 +1,4 @@
+import { DummyText } from "@/components/DummyText";
 import { ArrowRight, Crosshair, TriangleAlert } from "lucide-react";
 import type { CSSProperties } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -180,7 +181,7 @@ export function Klassekort({
             data-testid={`live-${entitet.id}-${nøkkel}`}
             className={`gh-kort-verdi ${merknad !== undefined ? "mr-4" : ""}`}
           >
-            {verdi}
+            <DummyText truncate text={verdi} />
           </code>
         )}
         <Crosshair className="gh-kort-sikte" aria-hidden />

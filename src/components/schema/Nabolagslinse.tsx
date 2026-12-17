@@ -1,3 +1,4 @@
+import { DummyText } from "@/components/DummyText";
 import {
   ArrowLeftRight,
   ArrowUpRight,
@@ -60,8 +61,15 @@ function Nabochip({ nabo, onVelg }: { nabo: Nabo; onVelg: (id: string) => void }
       </span>
       <span className="min-w-0 truncate text-[11.5px]">
         <span className="font-mono font-semibold text-(--pk)">{nabo.klasse}</span>
-        <span className="text-foreground">: {nabo.tittel}</span>
-        {nabo.videre && <span className="text-muted-foreground"> → {nabo.videre}</span>}
+        <span className="text-foreground">
+          : <DummyText text={nabo.tittel} />
+        </span>
+        {nabo.videre && (
+          <span className="text-muted-foreground">
+            {" "}
+            → <DummyText text={nabo.videre} />
+          </span>
+        )}
       </span>
     </button>
   );
@@ -241,7 +249,7 @@ export function Nabolagslinse({
             {STEREOTYPE[entitet.type]} {entitet.pakke}::{entitet.umlName}
           </p>
           <h3 className="truncate text-[13px] font-bold leading-5 text-foreground">
-            {live ? live.tittel : fokussti(mål)}
+            {live ? <DummyText truncate text={live.tittel} /> : fokussti(mål)}
           </h3>
           {live ? (
             <dl className="mt-1 space-y-0.5">
@@ -260,7 +268,9 @@ export function Nabolagslinse({
                       verdi.navn
                     )}
                   </dt>
-                  <dd className="gh-kort-verdi shrink-0">{verdi.verdi}</dd>
+                  <dd className="gh-kort-verdi shrink-0">
+                    <DummyText truncate text={verdi.verdi} />
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -338,7 +348,7 @@ export function Nabolagslinse({
                     : "border-foreground/15 text-muted-foreground"
                 }`}
               >
-                {kilde.tekst}
+                <DummyText text={kilde.tekst} />
               </span>
             ))}
           </span>

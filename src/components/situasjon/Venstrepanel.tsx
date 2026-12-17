@@ -1,3 +1,4 @@
+import { DummyText } from "@/components/DummyText";
 import type { ReactNode } from "react";
 import { SchemaSpotlight } from "@/components/SchemaSpotlight";
 import { Archive, CheckCircle2, ChevronRight, Grid3x3, Layers, TriangleAlert } from "lucide-react";
@@ -142,7 +143,7 @@ export function Venstrepanel({
           />
           <span className="min-w-0">
             <span className="block text-sm font-semibold leading-snug text-foreground">
-              {hendelse.betegnelse}
+              <DummyText text={hendelse.betegnelse ?? ""} />
             </span>
             <span className="mt-0.5 block truncate text-xs text-muted-foreground">
               {type.klasse} · {type.undertype}
@@ -200,7 +201,7 @@ export function Venstrepanel({
                     Sammensatt hendelse
                   </span>
                   <span className="block text-sm font-semibold leading-snug text-foreground">
-                    {sammensatt.kommentar}
+                    <DummyText text={sammensatt.kommentar ?? ""} />
                   </span>
                 </button>
                 <ul className="divide-y divide-border border-t border-border">
@@ -277,7 +278,7 @@ export function Venstrepanel({
                       <Archive className="mt-0.5 size-3.5 text-muted-foreground" aria-hidden />
                       <span className="min-w-0">
                         <span className="block truncate text-[13px] font-semibold text-muted-foreground">
-                          {arkivert.tittel}
+                          <DummyText truncate text={arkivert.tittel} />
                         </span>
                         <span className="block truncate font-mono text-[10.5px] text-muted-foreground">
                           {arkivert.klasse}
@@ -385,7 +386,7 @@ export function Venstrepanel({
                   >
                     <span className="flex items-center gap-2">
                       <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-foreground">
-                        {system.navn}
+                        <DummyText truncate text={system.navn} />
                       </span>
                       {hendelse?.øvelse && <Øvelsesmerke />}
                       {system.hendelseId === aktivHendelseId && (

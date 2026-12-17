@@ -1,3 +1,4 @@
+import { DummyText } from "@/components/DummyText";
 import { useState, type ReactNode } from "react";
 import {
   ArrowUp,
@@ -40,8 +41,8 @@ import {
 } from "@/services/weatherService";
 import { Nedbørsgraf } from "./Nedborsgraf";
 
-export const DRONE_RESSURSID = "P-DRONE-1";
-export const HELIKOPTER_RESSURSID = "LN-OHE";
+export const DRONE_RESSURSID = "P-DRONE-1 (dummy)";
+export const HELIKOPTER_RESSURSID = "LN-OHE (dummy)";
 
 interface VærpanelProps {
   vær: Værtilstand;
@@ -179,7 +180,9 @@ export function Værpanel({ vær, tidssteg, iLe, hendelsesnavn, onRessurs, onVel
         <Wind className="size-4 shrink-0 text-(--vaer-sektor-mork)" aria-hidden />
         <div className="min-w-0 flex-1">
           <h2 className="text-[13px] font-semibold leading-tight">Vær &amp; klima</h2>
-          <p className="truncate text-[10.5px] text-muted-foreground">{modus?.navn}</p>
+          <p className="truncate text-[10.5px] text-muted-foreground">
+            <DummyText truncate text={modus?.navn ?? ""} />
+          </p>
         </div>
         <span className="rounded-sm border border-white/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold">
           {stegnavn}
@@ -225,11 +228,11 @@ export function Værpanel({ vær, tidssteg, iLe, hendelsesnavn, onRessurs, onVel
                   onClick={() => vær.velgModus(m.id)}
                   className={`border-r border-white/15 px-1 py-1.5 text-[11px] font-semibold last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
                     m.id === vær.modus
-                      ? "bg-foreground/90 text-background"
+                      ? "gh-dummy-arv bg-foreground/90 text-background"
                       : "text-muted-foreground hover:bg-white/10 hover:text-foreground"
                   }`}
                 >
-                  {m.kort}
+                  <DummyText text={m.kort} />
                 </button>
               ))}
             </div>
@@ -250,7 +253,7 @@ export function Værpanel({ vær, tidssteg, iLe, hendelsesnavn, onRessurs, onVel
                       Fikk ikke hentet live vær.{" "}
                       {vær.hentet
                         ? `Viser sist hentede data fra kl. ${klokke(vær.hentet)}.`
-                        : "Viser «Scenariovær: Tørke & skogbrann» i stedet."}{" "}
+                        : "Viser «Scenariovær: Tørke & skogbrann (dummy)» i stedet."}{" "}
                       <button
                         type="button"
                         onClick={vær.hentPåNytt}
@@ -449,7 +452,7 @@ export function Værpanel({ vær, tidssteg, iLe, hendelsesnavn, onRessurs, onVel
                             onClick={() => onVelg(objekt.id)}
                             className="font-semibold underline decoration-dotted underline-offset-2 hover:decoration-solid focus-visible:outline-2 focus-visible:outline-ring"
                           >
-                            {objekt.tittel}
+                            <DummyText text={objekt.tittel} />
                           </button>
                         ))}
                       </span>

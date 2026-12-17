@@ -1,3 +1,5 @@
+import { Kodetekst } from "@/components/situasjon/Skjemamerknader";
+import { ÅPNE_KODELISTER } from "@/lib/dummy";
 import { HOVEDAKTØR, KOMPLEKSITET, PRIORITET_HENDELSE } from "@/data/codelists";
 import {
   HENDELSESKLASSER,
@@ -20,13 +22,16 @@ import {
 } from "./Skjemadeler";
 
 const LOKALITETSFORSLAG = [
-  "skog",
-  "jernbane",
-  "vei",
-  "tunnel",
-  "bygning",
-  "vassdrag",
-  "militærtOmråde",
+  "skog (dummy)",
+  "jernbane (dummy)",
+  "vei (dummy)",
+  "tunnel (dummy)",
+  "bebyggelse (dummy)",
+  "bygning (dummy)",
+  "vassdrag (dummy)",
+  "fjell (dummy)",
+  "sjø (dummy)",
+  "militærtOmråde (dummy)",
 ];
 
 export function Hendelsesskjema({ reg }: { reg: Registrering }) {
@@ -102,6 +107,7 @@ export function Hendelsesskjema({ reg }: { reg: Registrering }) {
             navn="Lokalitetstype"
             attributt="lokalitetstype"
             påkrevd
+            hjelp={<Kodetekst tekst={ÅPNE_KODELISTER.Lokalitetstype} />}
           >
             <input
               id="hendelse-lokalitetstype"

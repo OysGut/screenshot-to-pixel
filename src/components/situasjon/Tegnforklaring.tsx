@@ -1,3 +1,5 @@
+import { DUMMYFORKLARING } from "@/lib/dummy";
+import { Kodetekst } from "./Skjemamerknader";
 import { useMemo, useState } from "react";
 import { BookOpen, Brush } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -120,6 +122,12 @@ export function Tegnforklaring({
             </button>
           </DialogDescription>
         </DialogHeader>
+        <p
+          data-testid="dummyforklaring"
+          className="rounded-sm border border-border bg-card px-3 py-2 text-xs leading-relaxed text-muted-foreground"
+        >
+          <Kodetekst tekst={DUMMYFORKLARING} />
+        </p>
 
         <Tabs defaultValue="aktive" className="flex min-h-0 flex-1 flex-col gap-0">
           <TabsList className="grid h-9 grid-cols-2 rounded-sm bg-secondary">

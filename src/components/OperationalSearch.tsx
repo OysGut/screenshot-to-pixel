@@ -1,3 +1,4 @@
+import { DummyText } from "@/components/DummyText";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type * as GeoJSON from "geojson";
 import {
@@ -41,6 +42,7 @@ import {
   type Stedstreff,
   type Søkekontekst,
   type Treff,
+  type Treffforklaring,
 } from "@/utils/searchEngine";
 import {
   SchemaSymbol,
@@ -95,6 +97,25 @@ function Brikke({
     >
       {variabel && <span className="size-2 shrink-0 rounded-full bg-(--f)" />}
       {children}
+    </span>
+  );
+}
+
+/** Forklarer hvilket felt i modellen som ga treffet når søket ikke traff i tittelen. */
+function Treffchip({ forklaring }: { forklaring: Treffforklaring }) {
+  return (
+    <span
+      data-testid="treff-i"
+      title={`Treff i ${forklaring.felt}: ${forklaring.verdi}`}
+      className="mt-1.5 flex w-fit max-w-full min-w-0 items-baseline gap-1 rounded-sm border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[11px] leading-4"
+    >
+      <span className="shrink-0 text-muted-foreground">Treff i</span>
+      <code className="shrink-0 font-mono text-[10.5px] font-semibold text-primary">
+        {forklaring.felt}:
+      </code>
+      <span className="min-w-0 truncate font-medium text-foreground">
+        <DummyText truncate text={forklaring.verdi} />
+      </span>
     </span>
   );
 }
@@ -183,7 +204,9 @@ function symbolFor(treff: Treff): ReactNode {
 
 function Kortinnhold({ treff, perspektiv }: { treff: Treff; perspektiv: Søkekontekst["perspektiv"] }) {
   const tittel = (
-    <span className="truncate text-[13px] font-semibold text-foreground">{treff.tittel}</span>
+    <span className="min-w-0 truncate text-[13px] font-semibold text-foreground">
+      <DummyText truncate text={treff.tittel} />
+    </span>
   );
   const arkivert = treff.arkivert && <Brikke>Arkivert</Brikke>;
   const linje1 = "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1";
@@ -199,7 +222,7 @@ function Kortinnhold({ treff, perspektiv }: { treff: Treff; perspektiv: Søkekon
               style={fargevariabel(AKTØRFARGE[r.aktør])}
               className={`rounded-sm border-2 border-(--f) px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground ${treff.fri ? "border-dashed" : ""}`}
             >
-              {r.ressursID}
+              <DummyText text={r.ressursID} />
             </span>
             <Tilgjengelighetsbrikker ressurs={r} />
             {treff.vindgrense && (
@@ -290,7 +313,7 @@ function Kortinnhold({ treff, perspektiv }: { treff: Treff; perspektiv: Søkekon
               <Skille />
               {treff.oppsummering}
               <Skille />
-              lokalitetstype: {h.lokalitetstype}
+              lokalitetstype: <DummyText text={h.lokalitetstype} />
             </span>
           </span>
         </>
@@ -376,7 +399,12 @@ function Kortinnhold({ treff, perspektiv }: { treff: Treff; perspektiv: Søkekon
           </span>
           <span className={linje2}>
             <span className="min-w-0 truncate">
-              {treff.kontekst.kommentar ? `${treff.kontekst.kommentar} · ` : ""}
+              {treff.kontekst.kommentar && (
+                <>
+                  <DummyText text={treff.kontekst.kommentar} />
+                  <Skille />
+                </>
+              )}
               {etikett(AKTØR, treff.kontekst.aktør)}
               {treff.tilSkadested !== null && (
                 <>
@@ -396,7 +424,9 @@ function Kortinnhold({ treff, perspektiv }: { treff: Treff; perspektiv: Søkekon
         <>
           <span className={linje1}>
             {tittel}
-            <span className="truncate text-[12px] text-muted-foreground">· {treff.undertittel}</span>
+            <span className="min-w-0 truncate text-[12px] text-muted-foreground">
+              · <DummyText truncate text={treff.undertittel} />
+            </span>
             {arkivert}
           </span>
           <span className={linje2}>
@@ -653,7 +683,9 @@ export function OperationalSearch({
             <p className="mt-1.5 truncate text-[11px] text-muted-foreground">
               Avstand, retning og ETA fra{" "}
               <span className="font-semibold text-foreground">
-                {aktivHendelse ? aktivHendelse.navn : "kartsentrum (ingen aktiv hendelse)"}
+                <DummyText
+                  text={aktivHendelse ? aktivHendelse.navn : "kartsentrum (ingen aktiv hendelse)"}
+                />
               </span>
             </p>
           </div>
@@ -702,6 +734,7 @@ export function OperationalSearch({
                       {symbolFor(treff)}
                       <span className="min-w-0">
                         <Kortinnhold treff={treff} perspektiv={kilde.perspektiv} />
+                        {treff.treffI && <Treffchip forklaring={treff.treffI} />}
                       </span>
                       <span className="flex items-center gap-1.5">
                         {treff.slag === "ressurs" && treff.fri && !treff.arkivert && (

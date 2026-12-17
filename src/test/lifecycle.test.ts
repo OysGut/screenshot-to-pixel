@@ -55,7 +55,7 @@ describe("Ringerike-scenariet", () => {
       type: "oppmøtested",
       status: "gjennomførtEllerAvsluttet",
       gyldigTil: "2026-06-18T13:05:00.000Z",
-      kommentar: "Første oppmøte fullført – mannskap overført til Hvalsmokrysset IL-KO",
+      kommentar: "Første oppmøte fullført – mannskap overført til Hvalsmokrysset IL-KO (dummy)",
       identifikasjon: { versjonId: "1.1" },
     });
     expect(aktivtScenario(ringerikeScenario, arkiv).tiltakslokasjoner).toHaveLength(

@@ -1,3 +1,4 @@
+import { DummyText } from "@/components/DummyText";
 import type { ReactNode } from "react";
 import { Info, TriangleAlert } from "lucide-react";
 import type { Register } from "@/lib/situasjonsbilde";
@@ -31,11 +32,13 @@ export function Lenke({
       className="block w-full rounded-sm border border-border bg-card px-2 py-1 text-left hover:border-primary hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
     >
       <span className="block truncate text-xs font-semibold text-foreground">
-        {tittel ?? mål.tittel}
+        <DummyText truncate text={tittel ?? mål.tittel} />
       </span>
       <span className="block truncate font-mono text-[10px] text-muted-foreground">
-        {mål.klasse}
-        {mål.undertittel && !tittel ? ` · ${mål.undertittel}` : ""}
+        <DummyText
+          truncate
+          text={`${mål.klasse}${mål.undertittel && !tittel ? ` · ${mål.undertittel}` : ""}`}
+        />
       </span>
     </button>
   );

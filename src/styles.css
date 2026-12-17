@@ -204,6 +204,7 @@
   --spot: oklch(0.83 0.14 205);
   --admin: oklch(0.76 0.17 160);
   --arkiv: oklch(0.64 0.025 250);
+  --dummy: oklch(0.879 0.169 91.605);
   --spot-aktiv: oklch(0.84 0.16 84);
 
   /* Røntgenvisning */
@@ -555,6 +556,24 @@
   height: 42%;
 }
 
+/* `(dummy)`: konstruerte testdata, nedtonet men alltid lesbart. */
+.gh-dummy {
+  color: color-mix(in oklch, var(--dummy) 75%, transparent);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+/* På lys bunn (valgt knapp) følger merket tekstfargen, ellers blir det uleselig. */
+.gh-dummy-arv .gh-dummy {
+  color: currentColor;
+  opacity: 0.7;
+}
+
 .gh-etikett {
   background: var(--varsel-svart);
   color: oklch(0.98 0 0);
@@ -567,9 +586,28 @@
   text-overflow: ellipsis;
 }
 
+.gh-etikett:has(.gh-klipp) {
+  display: flex;
+  width: fit-content;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.gh-klipp {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .gh-etikett.gh-ovelse {
   background: var(--varsel);
   color: var(--varsel-svart);
+}
+
+.gh-ovelse .gh-dummy {
+  color: currentColor;
+  opacity: 0.7;
 }
 
 .gh-ressurs {

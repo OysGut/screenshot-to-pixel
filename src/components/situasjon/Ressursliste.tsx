@@ -1,3 +1,4 @@
+import { DummyText } from "@/components/DummyText";
 import { SchemaSpotlight } from "@/components/SchemaSpotlight";
 import { useState } from "react";
 import { AKTØR, TILGJENGELIGHET_HENDELSE, TILGJENGELIGHET_OPS, etikett } from "@/data/codelists";
@@ -113,7 +114,7 @@ export function Ressursliste({
                 style={fargevariabel(AKTØRFARGE[ressurs.aktør])}
                 className={`rounded-sm border-2 border-(--f) px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground ${fri ? "border-dashed" : ""}`}
               >
-                {ressurs.ressursID}
+                <DummyText text={ressurs.ressursID} />
               </span>
               <span
                 style={fargevariabel(AKTØRFARGE[ressurs.aktør])}
@@ -203,7 +204,9 @@ export function Ressursliste({
           className="mx-3 mb-3 rounded-sm border border-border"
         >
           <h3 className="flex items-center justify-between gap-2 bg-secondary px-3 py-1.5 text-xs font-semibold text-foreground">
-            <span className="min-w-0 truncate">{hendelse.betegnelse}</span>
+            <span className="min-w-0 truncate">
+              <DummyText truncate text={hendelse.betegnelse ?? ""} />
+            </span>
             <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
               {ressurser.length}
             </span>

@@ -1,3 +1,4 @@
+import { DummyText } from "@/components/DummyText";
 import { ScanEye } from "lucide-react";
 import { SchemaSpotlight } from "@/components/SchemaSpotlight";
 import {
@@ -183,11 +184,15 @@ export function Ressurstillegg({
           </button>
         </div>
         <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-          {!aktivHendelse
-            ? "Velg en hendelse i listen eller kartet for å kunne tilordne ressursen."
-            : alleredeTilordnet
-              ? `Aktiv hendelse er ${aktivHendelse.betegnelse ?? "valgt hendelse"}, som ressursen allerede er tilordnet.`
-              : `Aktiv hendelse: ${aktivHendelse.betegnelse ?? "valgt hendelse"}. Tilordning setter OPS: opptatt og IL: ledig.`}
+          <DummyText
+            text={
+              !aktivHendelse
+                ? "Velg en hendelse i listen eller kartet for å kunne tilordne ressursen."
+                : alleredeTilordnet
+                  ? `Aktiv hendelse er ${aktivHendelse.betegnelse ?? "valgt hendelse"}, som ressursen allerede er tilordnet.`
+                  : `Aktiv hendelse: ${aktivHendelse.betegnelse ?? "valgt hendelse"}. Tilordning setter OPS: opptatt og IL: ledig.`
+            }
+          />
         </p>
       </section>
 
@@ -289,7 +294,7 @@ export function Ressurstillegg({
                   onClick={() => onVelg(tiltak.identifikasjon.lokalId)}
                   className="rounded-full border border-border bg-card px-2.5 py-1 text-xs font-semibold text-foreground hover:border-primary hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
                 >
-                  {register.get(tiltak.identifikasjon.lokalId)?.tittel}{" "}
+                  <DummyText text={register.get(tiltak.identifikasjon.lokalId)?.tittel ?? ""} />{" "}
                   <code className="font-mono text-[10px] font-normal text-json-tekst">
                     {tiltak.type}
                   </code>

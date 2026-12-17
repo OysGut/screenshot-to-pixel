@@ -9,12 +9,12 @@ import {
 import { alleKoordinater } from "@/lib/situasjonsbilde";
 import { styrendeObservasjon } from "@/utils/schemaValidation";
 
-const savnet = s.objekter.find((o) => o.kommentar === "Savnet passasjer i sjokk");
+const savnet = s.objekter.find((o) => o.kommentar === "Savnet passasjer i sjokk (dummy)");
 if (!savnet) throw new Error("Fant ikke savnet passasjer");
 const jernbaneulykke = s.hendelser.find(
   (h) => h.hendelsesType === "Ulykke" && h.ulykkeType === "jernbaneulykke",
 );
-const drone = s.ressurser.find((r) => r.ressursID === "P-DRONE-1");
+const drone = s.ressurser.find((r) => r.ressursID === "P-DRONE-1 (dummy)");
 
 describe("observasjonskjeden for savnet passasjer", () => {
   const kjede = kjedeFor(s, savnet.identifikasjon.lokalId);
@@ -40,7 +40,7 @@ describe("observasjonskjeden for savnet passasjer", () => {
   });
 
   it("har en droneobservasjon uten observatør, med høy kvalitet og eksakt posisjon fra dronens posisjon", () => {
-    expect(fraDrone?.kilde).toMatchObject({ type: "Ressurs", etikett: "P-DRONE-1" });
+    expect(fraDrone?.kilde).toMatchObject({ type: "Ressurs", etikett: "P-DRONE-1 (dummy)" });
     expect(fraDrone?.observasjon).toMatchObject({
       observasjonsmåte: "sett",
       observasjonskvalitet: "høy",
@@ -82,7 +82,7 @@ describe("usikkerhetsområde", () => {
   });
 
   it("samler togvogn 2 i én objektgruppe med én felles observasjon", () => {
-    const gruppe = s.objektgrupper.find((g) => g.navn === "Togvogn 2 (avsporet)");
+    const gruppe = s.objektgrupper.find((g) => g.navn === "Togvogn 2 (avsporet) (dummy)");
     expect(gruppe?.objektIds).toHaveLength(3);
     expect(kjedeFor(s, gruppe?.id ?? null)).toHaveLength(1);
   });

@@ -1,3 +1,4 @@
+import { DUMMYMERKE, dummyHtml, erDummy, utenDummy } from "@/lib/dummy";
 import { createElement, useEffect, useRef } from "react";
 import { User } from "lucide-react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -133,7 +134,15 @@ function midtpunkt(geometri: GeoJSON.Geometry): L.LatLngTuple {
   return [sum[0] / antall, sum[1] / antall];
 }
 
-const esc = (tekst: string) => tekst.replace(/[&<>"']/g, (tegn) => `&#${tegn.charCodeAt(0)};`);
+/* Escaper teksten og toner ned `(dummy)`-merket i etiketter og svevetekster. */
+const esc = (tekst: string) =>
+  dummyHtml(tekst.replace(/[&<>"']/g, (tegn) => `&#${tegn.charCodeAt(0)};`));
+
+/** For etiketter som klippes: navnet forkortes, mens `(dummy)`-merket alltid står igjen. */
+const klippHtml = (tekst: string) =>
+  erDummy(tekst)
+    ? `<span class="gh-klipp">${esc(utenDummy(tekst))}</span>${dummyHtml(DUMMYMERKE)}`
+    : `<span class="gh-klipp">${esc(tekst)}</span>`;
 
 /** Samme symbol som i React-grensesnittet, gjengitt til HTML for en Leaflet-markør. */
 /* Pulsen følger alltid med i markøren; stilen viser den bare for valgt objekt og spotlight-treff. */
@@ -1283,7 +1292,7 @@ export default function Kart({
       /* Uten fast etikett beholder en øvelse det korte merket: øvelser skal alltid varsles tydelig. */
       const kortØvelse = hendelse.øvelse ? `<div class="gh-etikett gh-ovelse">ØVELSE</div>` : "";
       const navn = visEtikett(id)
-        ? `<div class="gh-etikett ${øvelse}">${esc(hendelse.betegnelse ?? "")}</div>`
+        ? `<div class="gh-etikett ${øvelse}">${klippHtml(hendelse.betegnelse ?? "")}</div>`
         : kortØvelse;
 
       /* På oversiktsnivå får hendelsen en teller; står hendelsene tett, vises den kompakt uten navn. */

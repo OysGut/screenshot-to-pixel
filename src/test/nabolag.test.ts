@@ -19,9 +19,9 @@ import { medAktørPerspektiv, medTilgjengelighet } from "@/utils/schemaValidatio
 
 const s = ringerikeScenario;
 const register = byggRegister(s);
-const drone = s.ressurser.find((r) => r.ressursID === "P-DRONE-1")!;
+const drone = s.ressurser.find((r) => r.ressursID === "P-DRONE-1 (dummy)")!;
 const droneId = drone.identifikasjon.lokalId;
-const skogbrann = s.hendelser.find((h) => h.betegnelse === "Skogbrann Eggemoen sør")!;
+const skogbrann = s.hendelser.find((h) => h.betegnelse === "Skogbrann Eggemoen sør (dummy)")!;
 const savnet = s.objekter.find((o) => o.kommentar?.startsWith("Savnet passasjer"))!;
 const live = (id: string) => liveobjekt(register.get(id))!;
 const entitet = (id: string) => finnEntitet(id)!;
@@ -42,7 +42,7 @@ describe("live verdier i UML-boksene", () => {
     expect(brikkeverdi(liveverdier(entitet("Drone"), dronen)?.["dronetype"])).toBe("droneLuft");
     expect(brikkeverdi(liveverdier(entitet("Drone"), dronen)?.["synsfelt"])).toBe("Polygon ✓");
     const ressurs = liveverdier(entitet("Ressurs"), dronen);
-    expect(brikkeverdi(ressurs?.["ressursID"])).toBe("P-DRONE-1");
+    expect(brikkeverdi(ressurs?.["ressursID"])).toBe("P-DRONE-1 (dummy)");
     expect(brikkeverdi(ressurs?.["tilgjengelighetOps"])).toBe(drone.tilgjengelighetOps);
     expect(brikkeverdi(ressurs?.["tilgjengelighetHendelse"])).toBe(drone.tilgjengelighetHendelse);
     expect(liveverdier(entitet("Personell"), dronen)).toBeNull();
@@ -135,7 +135,7 @@ describe("Live Nabolags-linse", () => {
     const observasjoner = naboer.filter((n) => n.rolle === "observasjon");
     expect(observasjoner).toHaveLength(2);
     expect(observasjoner.map((n) => n.tittel).join(" | ")).toMatch(/nabolagKvartal/);
-    expect(observasjoner.map((n) => n.tittel).join(" | ")).toMatch(/P-DRONE-1, eksakt/);
+    expect(observasjoner.map((n) => n.tittel).join(" | ")).toMatch(/P-DRONE-1 \(dummy\), eksakt/);
   });
 
   it("alle naboer finnes i registeret, slik at de kan velges", () => {
@@ -178,9 +178,9 @@ describe("Live Nabolags-linse", () => {
     expect(kjede.resultat).toBe("/posisjonskvalitet = eksakt");
     expect(kjede.kilder.map((k) => k.tekst)).toEqual([
       "Observatør: nabolagKvartal",
-      "Ressurs P-DRONE-1: eksakt",
+      "Ressurs P-DRONE-1 (dummy): eksakt",
     ]);
-    expect(kjede.kilder.find((k) => k.styrer)?.tekst).toBe("Ressurs P-DRONE-1: eksakt");
+    expect(kjede.kilder.find((k) => k.styrer)?.tekst).toBe("Ressurs P-DRONE-1 (dummy): eksakt");
     expect(avstamning(s, droneId)).toBeNull();
   });
 });

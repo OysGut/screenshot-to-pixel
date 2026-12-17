@@ -4,9 +4,9 @@ import type { Tidssteg } from "@/lib/tidslinje";
 export type Værmodus = "tørke" | "styrtregn" | "live";
 
 export const VÆRMODUSER: readonly { id: Værmodus; navn: string; kort: string }[] = [
-  { id: "tørke", navn: "Scenariovær: Tørke & skogbrann", kort: "Tørke/Brann" },
-  { id: "styrtregn", navn: "Scenariovær: Styrtregn & flomfare", kort: "Styrtregn" },
-  { id: "live", navn: "Live vær nå (Ringerike)", kort: "Live nå" },
+  { id: "tørke", navn: "Scenariovær: Tørke & skogbrann (dummy)", kort: "Tørke/Brann (dummy)" },
+  { id: "styrtregn", navn: "Scenariovær: Styrtregn & flomfare (dummy)", kort: "Styrtregn (dummy)" },
+  { id: "live", navn: "Live vær nå (Ringerike · Open-Meteo)", kort: "Live nå (Open-Meteo)" },
 ];
 
 /** Ett timesteg. Vindretning er meteorologisk: retningen vinden blåser fra, i grader. */
