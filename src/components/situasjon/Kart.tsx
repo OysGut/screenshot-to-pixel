@@ -219,7 +219,10 @@ interface KartProps {
   fremhevEgenEtat: boolean;
   valgtId: string | null;
   /** minZoom gjør at kartet zoomer minst så langt inn, f.eks. for å vise et nytt symbol tydelig. */
-  fokus: { id: string; n: number; minZoom?: number } | null;
+  /** zoom flyr til objektets egen posisjon på nøyaktig dette zoomnivået. */
+  fokus: { id: string; n: number; minZoom?: number; zoom?: number } | null;
+  /** Hendelsen et scenario-hopp landet på: symbolet vises også på taktisk nivå. */
+  visHendelsessymbol: string | null;
   /** Hvilke faste etikettbokser som vises. Rutenett og fargekode bygg følger kartlaget sitt. */
   labelMode: LabelMode;
   /** Endres når et egendefinert symbol byttes, slik at markørene tegnes på nytt. */
@@ -261,6 +264,7 @@ export default function Kart({
   fremhevEgenEtat,
   valgtId,
   fokus,
+  visHendelsessymbol,
   labelMode,
   symbolversjon,
   symbolScale,
@@ -484,6 +488,14 @@ export default function Kart({
     if (koordinater.length === 0) return;
     const oppføring = register.get(fokus.id);
     const tilpass = () => {
+      const egne = oppføring?.geometrier.flatMap(alleKoordinater).map(tilLatLng) ?? [];
+      const senter = L.latLngBounds(egne.length > 0 ? egne : koordinater).getCenter();
+      /* Et hopp fra et annet scenario kan gå over flere mil og får lengre tid på seg. */
+      const duration = map.getCenter().distanceTo(senter) > 15_000 ? 1.8 : 0.8;
+      if (fokus.zoom !== undefined) {
+        map.flyTo(senter, fokus.zoom, { duration });
+        return;
+      }
       const grenser = L.latLngBounds(koordinater);
       /* Et punkt, eller flere objekter på samme sted, gir ingen utstrekning å tilpasse zoomen etter. */
       const utstrekning = grenser.getNorthEast().distanceTo(grenser.getSouthWest());
@@ -495,12 +507,10 @@ export default function Kart({
         fokus.minZoom ?? 0,
       );
       if (passer >= minst) {
-        map.flyToBounds(grenser, { padding: [70, 70], maxZoom: tak, duration: 0.8 });
+        map.flyToBounds(grenser, { padding: [70, 70], maxZoom: tak, duration });
         return;
       }
-      const egne = oppføring?.geometrier.flatMap(alleKoordinater).map(tilLatLng) ?? [];
-      const senter = L.latLngBounds(egne.length > 0 ? egne : koordinater).getCenter();
-      map.flyTo(senter, minst, { duration: 0.8 });
+      map.flyTo(senter, minst, { duration });
     };
     /* Leaflet forkaster nye utsnitt mens en zoomanimasjon pågår, så vi venter til den er ferdig. */
     if (zoomer.current) map.once("zoomend", tilpass);
@@ -1287,7 +1297,8 @@ export default function Kart({
     for (const hendelse of scenario.hendelser) {
       const id = hendelse.identifikasjon.lokalId;
       /* På taktisk nivå viker symbolet for skadested, bygg og tiltak; hendelsen står i toppbanneret. */
-      if (hendelsessymbolSkjult(z, autoGeneralisering, spotpuls.has(id) || lyser.has(id))) continue;
+      const vises = spotpuls.has(id) || lyser.has(id) || id === visHendelsessymbol;
+      if (hendelsessymbolSkjult(z, autoGeneralisering, vises)) continue;
       const posisjon = tilLatLng(hendelse.punkt.coordinates);
       const vurdering = vurderingFor(hendelse, perspektiv);
       const prioritetsfarge = PRIORITETSFARGE[vurdering?.prioritet ?? "ikkeSatt"];
@@ -1423,6 +1434,7 @@ export default function Kart({
     zoom,
     autoGeneralisering,
     spotlight,
+    visHendelsessymbol,
     arkiverte,
     xray,
     labelMode,

@@ -52,7 +52,7 @@ use the editor.
 - Temporary map overlays (relation lines, sight lines, uncertainty areas) are derived from `valgtId` inside the draw effect in `Kart.tsx`, never stored in state. Why: they must disappear the moment the selection changes.
 - Shared detail-panel pieces live in `src/components/situasjon/Paneldeler.tsx`; class-specific additions go in their own file.
 - Semantic zoom (levels, hidden layers, minimum zoom, pixel clustering, micro-spread, layer notes) lives only in `src/lib/generalisering.ts`, tested in `src/test/generalisering.test.ts`; `Kart.tsx` queues point symbols with `punkt(kategori, …)`. Why: thresholds are user requirements; no cluster plugin.
-- The selected object and the targets of its relation and sight lines (`alltid` in `Kart.tsx`) are never hidden or clustered (except event symbols: `hendelsessymbolSkjult`); zoom and the «Auto-generalisering» switch are state in `src/routes/index.tsx`. Why: a selected object must stay visible, and badge, layer notes and map must agree.
+- The selected object and the targets of its relation and sight lines (`alltid` in `Kart.tsx`) are never hidden or clustered (except event symbols: `hendelsessymbolSkjult`); zoom and the «Auto-generalisering» switch are state in `src/routes/index.tsx`. Why: selection must stay visible; badge and map must agree.
 - Registration («+ Registrer»): drafts and builders in `src/utils/registrering.ts`; restriction predicates and scenario inserts in `src/utils/schemaValidation.ts`; pinned in `src/test/registrering.test.ts`. Forms only render them. Why: the form must use the same restriction functions as the validator.
 - Draft and placement state live in `useRegistrering`, not in the dialog; a saved object is selected through `nyttValg` once the registry holds it. Why: the dialog unmounts during map clicks.
 - The schema notes are data in `src/data/skjemamerknader.ts` (UML names in backticks); the panel and the Markdown export read the same list. Why: the texts are the user's wording and must not drift.
@@ -70,5 +70,6 @@ use the editor.
 - Lifecycle (archive, sign-off, reopen, `versjonId`): only `src/utils/lifecycle.ts`; lists get `aktivtScenario`, the map shows archived objects only with `showArchived`.
 - Search: synonyms, ranking, ETA and Kartverket parsing only in `src/utils/searchEngine.ts`; `OperationalSearch.tsx` only renders.
 - Test data: constructed scenario text ends with ` (dummy)` in the data; `src/lib/dummy.ts`, `<DummyText>`. Never on schema names or code values.
+- Symbol coverage and scenario jumps: `src/lib/symboldekning.ts`; chips only render it.
 - Scenario sets: registry `src/data/scenarios/index.ts`, one file per set; the app edits a `ferskKopi`. Map centre, weather place and `navnerom` come from the active set; all share `SCENARIOTID`.
 - Actor colours: `--etat-*`; black ones add `-kant` and `-ton`, read through `fargevariabel`.

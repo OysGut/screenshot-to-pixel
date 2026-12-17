@@ -19,9 +19,10 @@ import { åpenMeteoUrl } from "@/services/weatherService";
 import type { Hendelse, Scenario } from "@/types/geografiskeHendelser";
 import { validerScenario } from "@/utils/schemaValidation";
 
-const sett = (id: "ringerike" | "drammen" | "drobak") => scenariosett(id);
+const sett = (id: "ringerike" | "drammen" | "drobak" | "oslo") => scenariosett(id);
 const drammen = sett("drammen").data;
 const drobak = sett("drobak").data;
+const oslo = sett("oslo").data;
 
 /** Feltene som bare har konstruert innhold og derfor skal merkes med (dummy). */
 const KONSTRUERTE = new Set([
@@ -65,8 +66,8 @@ const typekode = (h: Hendelse): string => {
 const typer = (s: Scenario) => s.hendelser.map(typekode);
 
 describe("scenarioregisteret", () => {
-  it("har de tre settene med senter, zoom og anbefalt vær", () => {
-    expect(SCENARIOSETT.map((s) => s.id)).toEqual(["ringerike", "drammen", "drobak"]);
+  it("har de fire settene med senter, zoom og anbefalt vær", () => {
+    expect(SCENARIOSETT.map((s) => s.id)).toEqual(["ringerike", "drammen", "drobak", "oslo"]);
     expect(STANDARD_SCENARIO).toBe("ringerike");
     expect(sett("ringerike")).toMatchObject({ defaultZoom: 12, defaultWeatherMode: "tørke" });
     expect(sett("drammen")).toMatchObject({
@@ -79,6 +80,12 @@ describe("scenarioregisteret", () => {
       defaultZoom: 13,
       defaultWeatherMode: "styrtregn",
     });
+    expect(sett("oslo")).toMatchObject({
+      center: [59.914, 10.745],
+      defaultZoom: 13,
+      defaultWeatherMode: "tørke",
+      chipLabel: "Oslo",
+    });
   });
 
   it("teller hendelser og ressurser per sett for velgeren", () => {
@@ -89,8 +96,9 @@ describe("scenarioregisteret", () => {
 
   it("blar i ring mellom settene", () => {
     expect(nabosett("ringerike", 1).id).toBe("drammen");
-    expect(nabosett("drobak", 1).id).toBe("ringerike");
-    expect(nabosett("ringerike", -1).id).toBe("drobak");
+    expect(nabosett("drobak", 1).id).toBe("oslo");
+    expect(nabosett("oslo", 1).id).toBe("ringerike");
+    expect(nabosett("ringerike", -1).id).toBe("oslo");
   });
 
   it("gir en fersk kopi som kan endres uten å røre utgangspunktet", () => {
@@ -442,6 +450,139 @@ describe("Oslofjorden & Drøbak", () => {
     expect(new Set(drobak.kontekster.map((k) => k.type))).toEqual(
       new Set(["farekilder", "folkeansamling", "beskyttelsesverdigInfrastruktur"]),
     );
+  });
+});
+
+describe("Oslo sentrum & Holmenkollen", () => {
+  const tiltak = (type: string) => oslo.tiltakslokasjoner.filter((t) => t.type === type);
+  const ressurs = (ressursID: string) => {
+    const funnet = oslo.ressurser.find((r) => r.ressursID === ressursID);
+    if (!funnet) throw new Error(`Mangler ${ressursID}`);
+    return funnet;
+  };
+
+  it("har én sammensatt hendelse og de 19 hendelsene med hver sin type", () => {
+    expect(oslo.sammensatteHendelser).toHaveLength(1);
+    expect(oslo.sammensatteHendelser[0]?.kommentar).toBe(
+      "Statsbesøk, stordemo og samtidige tunnelhendelser Oslo (dummy)",
+    );
+    expect(typer(oslo)).toEqual([
+      "VIP",
+      "demonstrasjon",
+      "arrangement",
+      "annenPlanlagtHendelse",
+      "tunnelulykkeVei",
+      "tunnelbrannVei",
+      "tunnelulykkeJernbane",
+      "tunnelbrannJernbane",
+      "savnetPerson",
+      "annenUlykke",
+      "terror",
+      "bombetrussel",
+      "vold",
+      "orden",
+      "helserelatertSikkerhetssituasjon",
+      "annenSikkerhetshendelse",
+      "tvang",
+      "snøskred",
+      "annenNaturhendelse",
+    ]);
+  });
+
+  it("står på koordinatene og med opphavsaktøren fra bestillingen", () => {
+    const sted = (betegnelse: string) => {
+      const h = oslo.hendelser.find((x) => x.betegnelse === betegnelse);
+      return [h?.punkt.coordinates, h?.opphavsaktør];
+    };
+    expect(sted("Statsbesøk – VIP-kortesje Slottsparken (dummy)")).toEqual([[10.7283, 59.9169], "politi"]);
+    expect(sted("Kjøretøybrann i Festningstunnelen (dummy)")).toEqual([[10.736, 59.9082], "brann"]);
+    expect(sted("Bistandsoppdrag helse/politi ved St. Hanshaugen (dummy)")).toEqual([[10.7415, 59.926], "helse"]);
+    expect(sted("Skred i heng ved Holmenkollen / Voksenkollen (dummy)")).toEqual([[10.6673, 59.9583], "politi"]);
+  });
+
+  it("har bare kontraterror som øvelse", () => {
+    expect(oslo.hendelser.filter((h) => h.øvelse).map((h) => h.betegnelse)).toEqual([
+      "ØVELSE: Kontraterror Regjeringskvartalet (dummy)",
+    ]);
+  });
+
+  it("har skredområde med framskriving én time fram", () => {
+    const [skadested] = oslo.skadesteder;
+    expect(skadested?.typeSkadested).toBe("skredområde");
+    expect(skadested?.framskriving.map((f) => [f.typeSkadested, fram(f.estimertTidspunkt)])).toEqual([
+      ["skredområde", 1],
+    ]);
+  });
+
+  it("har de fire siste tiltakstypene og støttetiltakene", () => {
+    expect(tiltak("bevarÅsted").map((t) => t.aktør)).toEqual(["politi"]);
+    expect(tiltak("kontrollpunkt").map((t) => t.posisjon)).toEqual([
+      { type: "Point", coordinates: [10.7305, 59.916] },
+    ]);
+    expect(tiltak("presseOgMedia").map((t) => t.posisjon)).toEqual([
+      { type: "Point", coordinates: [10.7325, 59.9152] },
+    ]);
+    expect(tiltak("annetTiltak").map((t) => t.aktør)).toEqual(["forsvar"]);
+    expect(tiltak("faresone")).toMatchObject([{ typeFaresone: "rødSone", bevarÅsted: true }]);
+    expect(tiltak("sikkerRute")).toMatchObject([{ typeRute: "enveis" }]);
+    expect(tiltak("avsperring")).toMatchObject([{ bevarÅsted: true }]);
+    for (const type of ["evakueringssone", "søketeigsone", "kommandoplass"])
+      expect(tiltak(type), type).toHaveLength(1);
+  });
+
+  it("har fargekode bygg på Oslo S og rutenett A1–B2 ved Holmenkollen", () => {
+    const [bygg, nett] = oslo.lokaleReferansesystemer;
+    expect(bygg?.navn).toBe("Fargekode Oslo S Sentralhallen (dummy)");
+    expect(
+      bygg?.typeReferansesystem === "fargekodeBygg" && bygg.fargekodeBygg.map((s) => s.bygningsSide),
+    ).toEqual(["hvit", "sort", "grønn", "rød"]);
+    expect(nett?.navn).toBe("Rutenett Holmenkollen skredområde (dummy)");
+    expect(
+      nett?.typeReferansesystem === "rutenett" && nett.referanseruter.map((r) => r.referanse).sort(),
+    ).toEqual(["A1", "A2", "B1", "B2"]);
+  });
+
+  it("har de siste transportmidlene, bakkedronen, hunden og ekspertene", () => {
+    expect(ressurs("P-MC-1 (dummy)")).toMatchObject({ type: "motorsykkel", aktør: "politi" });
+    expect(ressurs("P-HEST-1 (dummy)")).toMatchObject({ type: "hest", aktør: "politi" });
+    expect(ressurs("RK-SYKKEL-1 (dummy)")).toMatchObject({
+      type: "sykkel",
+      aktør: "frivilligeOrganisasjoner",
+    });
+    expect(ressurs("RK-SCOOTER-1 (dummy)")).toMatchObject({
+      type: "snøscooter",
+      aktør: "frivilligeOrganisasjoner",
+    });
+    expect(ressurs("P-BOMBEROBOT (dummy)")).toMatchObject({ dronetype: "droneLand", aktør: "politi" });
+    expect(ressurs("P-HUND-EOD (dummy)")).toMatchObject({ type: "hund", aktør: "politi" });
+    expect(ressurs("FHI-SMITTE-1 (dummy)")).toMatchObject({
+      typeEkspert: "epidemiologiSmittevern",
+      aktør: "helse",
+    });
+    expect(ressurs("EOD-EKSPERT-1 (dummy)")).toMatchObject({
+      typeEkspert: "annenEkspertise",
+      aktør: "forsvar",
+    });
+  });
+
+  it("har objektene spor og ikkeSatt med observasjonsmåtene annet og ikkeSatt", () => {
+    expect(oslo.objekter.map((o) => o.typeObjekt)).toEqual(["spor", "ikkeSatt"]);
+    const [spor, gjenstand] = oslo.objekter;
+    expect(spor?.observasjonIds).toHaveLength(2);
+    const måter = oslo.observasjoner
+      .filter((o) => gjenstand?.observasjonIds.includes(o.identifikasjon.lokalId))
+      .map((o) => o.observasjonsmåte);
+    expect(måter).toEqual(["annet", "ikkeSatt"]);
+  });
+
+  it("har kontekst for folkeansamling, beskyttelsesverdig infrastruktur og sårbart objekt", () => {
+    expect(oslo.kontekster.map((k) => k.type)).toEqual([
+      "folkeansamling",
+      "folkeansamling",
+      "beskyttelsesverdigInfrastruktur",
+      "beskyttelsesverdigInfrastruktur",
+      "sårbartObjekt",
+    ]);
   });
 });
 

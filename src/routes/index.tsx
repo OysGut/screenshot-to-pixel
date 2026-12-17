@@ -71,6 +71,7 @@ import {
   BAKGRUNNSKART,
   alleKoordinater,
   byggRegister,
+  fokusgeometrier,
   type BakgrunnId,
   type Lagvalg,
   type Perspektiv,
@@ -158,6 +159,8 @@ function Situasjonsbilde() {
 
 /** «Se i kartet» fra Symbol-admin zoomer minst så langt inn. */
 const SYMBOL_MIN_ZOOM = 15;
+/** Et scenario-hopp lander på objektets egen posisjon: hendelser på zoom 15 med symbolet synlig, øvrige på 16. */
+const SYMBOLHOPP_ZOOM = { hendelse: 15, øvrige: 16 } as const;
 /** Søketreff åpnes på et detaljnivå der objektet vises som seg selv: punkter, øvrige, ruter og byggsider. */
 const SØKEZOOM = { punkt: 15, utstrekning: 14, referanse: 17 } as const;
 const SKRIVEFELT = "input, textarea, select, [contenteditable='true'], [role='textbox']";
@@ -217,7 +220,18 @@ function Løsning({
   const [lag, setLag] = useState<Lagvalg>(ALLE_LAG_PÅ);
   const [bakgrunn, setBakgrunn] = useState<BakgrunnId>("graatone");
   const [aktivHendelseId, setAktivHendelseId] = useState<string | null>(null);
-  const [fokus, setFokus] = useState<{ id: string; n: number; minZoom?: number } | null>(null);
+  const [fokus, setFokus] = useState<{
+    id: string;
+    n: number;
+    minZoom?: number;
+    zoom?: number;
+  } | null>(null);
+  /* Hendelsen et scenario-hopp landet på; symbolet vises så lenge den er valgt. */
+  const [symbolhopp, setSymbolhopp] = useState<string | null>(null);
+  /* Et hopp til et annet scenario fullføres når det nye registeret er på plass. */
+  const [ventendeHopp, setVentendeHopp] = useState<{ scenarioId: ScenarioId; id: string } | null>(
+    null,
+  );
   const [labelMode, setLabelMode] = useState<LabelMode>(STANDARD_LABEL_MODE);
   const [adminÅpen, setAdminÅpen] = useState(false);
   const [adminfane, setAdminfane] = useState<Adminfane>("symboler");
@@ -367,6 +381,25 @@ function Løsning({
     velgOgFokuser(id);
     setFokus((forrige) => ({ id, n: (forrige?.n ?? 0) + 1, minZoom: SYMBOL_MIN_ZOOM }));
   };
+
+  /* Scenario-hopp fra Tegnforklaring og Symbol-admin: objektet velges, og kartet zoomer inn på det. */
+  const visSymbolobjekt = (id: string) => {
+    velgOgFokuser(id);
+    const hendelse = erHendelse(id);
+    setSymbolhopp(hendelse ? id : null);
+    setFokus((forrige) => ({
+      id,
+      n: (forrige?.n ?? 0) + 1,
+      zoom: hendelse ? SYMBOLHOPP_ZOOM.hendelse : SYMBOLHOPP_ZOOM.øvrige,
+    }));
+  };
+  useEffect(() => {
+    if (!ventendeHopp || ventendeHopp.scenarioId !== sett.id || !register.has(ventendeHopp.id))
+      return;
+    visSymbolobjekt(ventendeHopp.id);
+    setVentendeHopp(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ventendeHopp, register, sett]);
 
   /* Et nyregistrert objekt velges først når scenarioet, og dermed registeret, inneholder det. */
   const [nyttValg, setNyttValg] = useState<string | null>(null);
@@ -611,6 +644,8 @@ function Løsning({
     setNyttValg(null);
     setSøkenål(null);
     setFokus(null);
+    setSymbolhopp(null);
+    setVentendeHopp(null);
     setSpiller(false);
     setTidssteg("nå");
     clearSchemaFocus();
@@ -621,7 +656,10 @@ function Løsning({
   useEffect(() => {
     if (!leafletkart || settIKartet.current === sett.id) return;
     settIKartet.current = sett.id;
+    /* Et scenario-hopp flyr rett til objektet i stedet for først å vise hele scenarioområdet. */
+    if (ventendeHopp && fokusgeometrier(register, ventendeHopp.id).length > 0) return;
     leafletkart.flyTo(sett.center, sett.defaultZoom, { duration: 1.4 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leafletkart, sett]);
 
   /* Nullstiller det aktive settet til utgangspunktet. Symbolregisteret røres ikke. */
@@ -645,6 +683,17 @@ function Løsning({
     toast.success(`Scenario: ${nytt.name}`, { description: nytt.description });
   };
   const scenariovalg = { aktivt: sett, onVelg: byttScenario };
+
+  /* Klikk på en scenario-brikke ved et symbol: bytt scenario om nødvendig, og vis objektet. */
+  const hoppTilSymbol = (scenarioId: ScenarioId, id: string) => {
+    setAdminÅpen(false);
+    if (scenarioId === sett.id) {
+      visSymbolobjekt(id);
+      return;
+    }
+    byttScenario(scenarioId);
+    setVentendeHopp({ scenarioId, id });
+  };
 
   /* «Oversikt» i toppbanneret: ingen valgt hendelse, og hele scenarioområdet i kartet. */
   const tilOversikt = () => {
@@ -704,6 +753,8 @@ function Løsning({
         register={register}
         logg={logg}
         onSeIKartet={seSymbolIKartet}
+        aktivtScenario={sett.id}
+        onHopp={hoppTilSymbol}
         onNullstill={nullstillScenario}
         scenarionavn={sett.shortLabel}
       />
@@ -753,6 +804,7 @@ function Løsning({
                   fremhevEgenEtat={fremhevEgenEtat}
                   valgtId={valgtId && (showArchived || !arkiv.alle.has(valgtId)) ? valgtId : null}
                   fokus={fokus}
+                  visHendelsessymbol={symbolhopp === valgtId ? symbolhopp : null}
                   labelMode={labelMode}
                   symbolversjon={symbolversjon}
                   symbolScale={symbolScale}
@@ -887,7 +939,9 @@ function Løsning({
                         </div>
                         <Tegnforklaring
                           scenario={scenario}
+                          aktivtScenario={sett.id}
                           onSymbolAdmin={åpneSymbolAdmin}
+                          onHopp={hoppTilSymbol}
                         />
                         <Skjemamerknader
                           åpen={merknader.åpen}

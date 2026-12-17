@@ -1,10 +1,13 @@
 import { DUMMYFORKLARING } from "@/lib/dummy";
 import { Kodetekst } from "./Skjemamerknader";
+import { Dekningsbar, Scenariobrikker, type Symbolhopp } from "./Symboldekning";
 import { useMemo, useState } from "react";
 import { BookOpen, Brush } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { ScenarioId } from "@/data/scenarios";
 import type { Kartstil } from "@/lib/kartstiler";
+import { symboldekning } from "@/lib/symboldekning";
 import { aktivTegnforklaring } from "@/lib/tegnforklaring";
 import type { Scenario } from "@/types/geografiskeHendelser";
 import {
@@ -12,6 +15,7 @@ import {
   SYMBOLOPPFØRINGER,
   SYMBOLSTATISTIKK,
   SchemaSymbol,
+  codeKeyFor,
   type Symbolkategori,
   type Symboloppføring,
 } from "@/utils/symbolMapper";
@@ -83,14 +87,24 @@ function Filliste({ tittel, filer, åpen = false }: { tittel: string; filer: rea
 
 export function Tegnforklaring({
   scenario,
+  aktivtScenario,
   onSymbolAdmin,
+  onHopp,
 }: {
   scenario: Scenario;
+  aktivtScenario: ScenarioId;
+  /** Scenario-hopp: lukker tegnforklaringen og viser et objekt med symbolet i kartet. */
+  onHopp: Symbolhopp;
   /** Snarvei: lukker tegnforklaringen og åpner Symbol-admin. */
   onSymbolAdmin: () => void;
 }) {
   const [åpen, setÅpen] = useState(false);
   const aktive = useMemo(() => aktivTegnforklaring(scenario), [scenario]);
+  const dekning = symboldekning();
+  const hopp: Symbolhopp = (scenarioId, objectId) => {
+    setÅpen(false);
+    onHopp(scenarioId, objectId);
+  };
   const { antallFiler, antallValgt, forkastet, koblet, ukoblet } = SYMBOLSTATISTIKK;
 
   return (
@@ -173,6 +187,7 @@ export function Tegnforklaring({
           </TabsContent>
 
           <TabsContent value="bibliotek" className="min-h-0 flex-1 space-y-5 overflow-y-auto pr-1 pt-4">
+            <Dekningsbar dekning={dekning} />
             <p className="rounded-sm border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
               <span className="font-semibold text-foreground">{antallFiler} SVG-filer</span> i symbolmappen. Høyeste
               nummerering er valgt for hvert symbol, som gir{" "}
@@ -209,6 +224,13 @@ export function Tegnforklaring({
                         <p className="text-xs text-muted-foreground">{o.etikett}</p>
                         <p className="break-all font-mono text-[11px] text-json-tekst">{o.fil ?? "ingen fil"}</p>
                         {o.linjefil && <p className="break-all font-mono text-[11px] text-json-tekst">linje: {o.linjefil}</p>}
+                        <div className="mt-1" data-testid={`dekning-${codeKeyFor(o)}`}>
+                          <Scenariobrikker
+                            treff={dekning.bySymbol.get(codeKeyFor(o))}
+                            aktivtScenario={aktivtScenario}
+                            onHopp={hopp}
+                          />
+                        </div>
                       </div>
                     </li>
                   ))}

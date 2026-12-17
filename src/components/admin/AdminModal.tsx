@@ -3,6 +3,8 @@ import { LogOut, RotateCcw, ShieldCheck, UserRound } from "lucide-react";
 import { toast } from "sonner";
 
 import { SymbolAdmin } from "@/components/admin/SymbolAdmin";
+import type { Symbolhopp } from "@/components/situasjon/Symboldekning";
+import type { ScenarioId } from "@/data/scenarios";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -267,6 +269,9 @@ interface AdminModalProps {
   logg: Endringslogg;
   /** Lukker vinduet og viser objektet i kartet. */
   onSeIKartet: (id: string) => void;
+  aktivtScenario: ScenarioId;
+  /** Scenario-hopp fra symbolkortene. */
+  onHopp: Symbolhopp;
   onNullstill: () => void;
   /** Kortnavnet på det aktive scenariosettet; det er dette nullstillingen gjelder. */
   scenarionavn: string;
@@ -281,6 +286,8 @@ export function AdminModal({
   register,
   logg,
   onSeIKartet,
+  aktivtScenario,
+  onHopp,
   onNullstill,
   scenarionavn,
 }: AdminModalProps) {
@@ -349,7 +356,13 @@ export function AdminModal({
               ))}
             </div>
             {fane === "symboler" ? (
-              <SymbolAdmin kanEndre={erAdmin} register={register} onSeIKartet={onSeIKartet} />
+              <SymbolAdmin
+                kanEndre={erAdmin}
+                register={register}
+                onSeIKartet={onSeIKartet}
+                aktivtScenario={aktivtScenario}
+                onHopp={onHopp}
+              />
             ) : (
               <Scenariofane logg={logg} scenarionavn={scenarionavn} onNullstill={onNullstill} />
             )}

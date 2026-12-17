@@ -33,7 +33,10 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { lesFilSomTekst, useSymbolRegistry } from "@/context/SymbolRegistryContext";
+import { Dekningsbar, Scenariobrikker, type Symbolhopp } from "@/components/situasjon/Symboldekning";
+import type { ScenarioId } from "@/data/scenarios";
 import type { Register } from "@/lib/situasjonsbilde";
+import { symboldekning, type Scenariotreff } from "@/lib/symboldekning";
 import { matchFiler, normaliser } from "@/lib/symbolmatching";
 import { SHAPE_NAVN, symbolrammer, type SymbolFrame } from "@/utils/symbolFrameExtractor";
 import { MAX_SYMBOL_SCALE, MIN_SYMBOL_SCALE, STANDARD_SYMBOL_SCALE } from "@/lib/symbolregister";
@@ -108,16 +111,23 @@ function Symbolkort({
   egenFil,
   ramme,
   kartId,
+  treff,
+  aktivtScenario,
   kanEndre,
   onFil,
   onTilbakestill,
   onSeIKartet,
+  onHopp,
 }: {
   o: Symboloppføring;
   egenFil: string | null;
   /** Ytterformen og rammefargen fokuspulsen bruker for dette symbolet. */
   ramme: SymbolFrame;
   kartId: string | null;
+  /** Scenarioene som viser symbolet; hver brikke hopper dit. */
+  treff: readonly Scenariotreff[] | undefined;
+  aktivtScenario: ScenarioId;
+  onHopp: Symbolhopp;
   /** Bare administrator får bytte og tilbakestille; andre ser symbolet skrivebeskyttet. */
   kanEndre: boolean;
   onFil: (fil: File) => void;
@@ -181,6 +191,7 @@ function Symbolkort({
             </span>
           )}
         </div>
+        <Scenariobrikker treff={treff} aktivtScenario={aktivtScenario} onHopp={onHopp} />
         <div className="mt-auto flex flex-wrap gap-1.5">
           {kanEndre && (
             <>
@@ -252,11 +263,21 @@ interface SymbolAdminProps {
   register: Register;
   /** Lukker vinduet og viser objektet i kartet. */
   onSeIKartet: (id: string) => void;
+  aktivtScenario: ScenarioId;
+  /** Scenario-hopp: bytter til scenariet, lukker vinduet og viser objektet i kartet. */
+  onHopp: Symbolhopp;
 }
 
 /** Bytter ut kartsymboler med egne SVG-filer som publiseres for alle besøkende. */
-export function SymbolAdmin({ kanEndre, register, onSeIKartet }: SymbolAdminProps) {
+export function SymbolAdmin({
+  kanEndre,
+  register,
+  onSeIKartet,
+  aktivtScenario,
+  onHopp,
+}: SymbolAdminProps) {
   const reg = useSymbolRegistry();
+  const dekning = symboldekning();
   const [søk, setSøk] = useState("");
   const [fane, setFane] = useState<Fane>("Alle");
   const [kunIBruk, setKunIBruk] = useState(false);
@@ -732,6 +753,9 @@ export function SymbolAdmin({ kanEndre, register, onSeIKartet }: SymbolAdminProp
           </section>
           )}
 
+          <div className="mb-3">
+            <Dekningsbar dekning={dekning} />
+          </div>
           <p className="mb-2 text-xs text-muted-foreground" role="status">
             Viser {synlige.length} av {SYMBOLOPPFØRINGER.length} symboler · {reg.customCount}{" "}
             egendefinerte
@@ -751,6 +775,9 @@ export function SymbolAdmin({ kanEndre, register, onSeIKartet }: SymbolAdminProp
                     egenFil={reg.customSymbols[codeKey]?.fileName ?? null}
                     ramme={rammen(o)}
                     kartId={iBruk.get(codeKey) ?? null}
+                    treff={dekning.bySymbol.get(codeKey)}
+                    aktivtScenario={aktivtScenario}
+                    onHopp={onHopp}
                     kanEndre={kanEndre}
                     onFil={(fil) => void byttEn(o, fil)}
                     onTilbakestill={() => void tilbakestill(o)}

@@ -3,19 +3,22 @@ import type { Værmodus } from "@/services/weatherService";
 import type { Scenario } from "@/types/geografiskeHendelser";
 import { DRAMMEN_NAVNEROM, drammenScenario } from "./drammenScenario";
 import { DROBAK_NAVNEROM, drobakScenario } from "./drobakScenario";
+import { OSLO_NAVNEROM, osloScenario } from "./osloScenario";
 import { NAVNEROM as RINGERIKE_NAVNEROM, ringerikeScenario } from "./ringerikeScenario";
 
 export { SCENARIOTID } from "./hjelpere";
 
 export type ScenarioData = Scenario;
 
-export type ScenarioId = "ringerike" | "drammen" | "drobak";
+export type ScenarioId = "ringerike" | "drammen" | "drobak" | "oslo";
 
 /** Et komplett, uavhengig scenariosett slik scenariovelgeren tilbyr det. */
 export interface ScenarioSet {
   id: ScenarioId;
   name: string;
   shortLabel: string;
+  /** Ett ord for scenario-brikkene i symboldekningen, f.eks. «Drøbak». */
+  chipLabel: string;
   region: string;
   description: string;
   /** Kartets utgangspunkt: [breddegrad, lengdegrad]. */
@@ -35,6 +38,7 @@ export const SCENARIOSETT: readonly ScenarioSet[] = [
     id: "ringerike",
     name: "Ringerike – Skogbrann, togavsporing & PLIVO-øvelse",
     shortLabel: "Ringerike · Skogbrann & tog",
+    chipLabel: "Ringerike",
     region: "Ringerike",
     description: "Tørke og skogbrann på Eggemoen, togavsporing ved Hval og samvirkeøvelse i Hvalsmoen leir.",
     center: [60.189, 10.295],
@@ -48,6 +52,7 @@ export const SCENARIOSETT: readonly ScenarioSet[] = [
     id: "drammen",
     name: "Drammen & Lier – Storflom, skred & Brann/Sivilforsvar-samvirke",
     shortLabel: "Drammen · Flom & skred",
+    chipLabel: "Drammen",
     region: "Drammen og Lier",
     description: "Storflom i Drammenselva, kvikkleireskred ved Lierelva og industribrann på Holmen.",
     center: [59.744, 10.22],
@@ -61,6 +66,7 @@ export const SCENARIOSETT: readonly ScenarioSet[] = [
     id: "drobak",
     name: "Oslofjorden & Drøbak – Sjøredning, vann, CBRNE & HRS",
     shortLabel: "Drøbak · Sjøredning & CBRNE",
+    chipLabel: "Drøbak",
     region: "Drøbaksundet",
     description: "Skipskollisjon ved Oscarsborg med personer i vannet, kjemikalielekkasje og savnet dykker.",
     center: [59.67, 10.614],
@@ -69,6 +75,20 @@ export const SCENARIOSETT: readonly ScenarioSet[] = [
     weatherPlace: { navn: "Drøbak", breddegrad: 59.67, lengdegrad: 10.614 },
     navnerom: DROBAK_NAVNEROM,
     data: drobakScenario,
+  },
+  {
+    id: "oslo",
+    name: "Oslo sentrum & Holmenkollen – Tunnel, Sikkerhet, VIP & Planlagt hendelse",
+    shortLabel: "Oslo · Tunnel, sikkerhet & VIP",
+    chipLabel: "Oslo",
+    region: "Oslo sentrum og Holmenkollen",
+    description: "Statsbesøk og stordemonstrasjon, fire tunnelhendelser, bombetrussel på Oslo S og skred ved Holmenkollen.",
+    center: [59.914, 10.745],
+    defaultZoom: 13,
+    defaultWeatherMode: "tørke",
+    weatherPlace: { navn: "Oslo", breddegrad: 59.914, lengdegrad: 10.745 },
+    navnerom: OSLO_NAVNEROM,
+    data: osloScenario,
   },
 ];
 
