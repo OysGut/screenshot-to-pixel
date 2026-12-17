@@ -35,9 +35,9 @@ export interface ModelLinkedFieldProps {
 const EGEN_OPPFØRSEL = "button, a, select, input, textarea, label, summary, [role='button']";
 
 /**
- * Gjør et datapunkt i grensesnittet klikkbart inn i datamodellen, uavhengig av Skjema-røntgen:
- * modellen åpnes i 50/50 Split om den er lukket, bytter til riktig fane, sentrerer klassen og
- * tenner attributtraden, kodeverdien eller relasjonspilen.
+ * Gjør et datapunkt i grensesnittet klikkbart inn i datamodellen, uavhengig av Skjema-røntgen,
+ * så lenge modellen er åpen: den bytter til riktig fane, sentrerer klassen og tenner
+ * attributtraden, kodeverdien eller relasjonspilen.
  */
 export function ModelLinkedField({ className, children, ...kobling }: ModelLinkedFieldProps) {
   const {
@@ -46,7 +46,6 @@ export function ModelLinkedField({ className, children, ...kobling }: ModelLinke
     modelLinksEnabled,
     xrayMode,
     focusFromUI,
-    openModelAt,
     refreshUIFocus,
   } = useSchemaExplorer();
   const nøkkel = koblingsnøkkel(kobling);
@@ -65,12 +64,11 @@ export function ModelLinkedField({ className, children, ...kobling }: ModelLinke
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [utdatert, codeValue, liveValue]);
 
-  if (!modelLinksEnabled) return <div className={className}>{children}</div>;
+  /* Med lukket datamodell er raden et vanlig felt: klikk gjør ingenting før modellen er åpnet. */
+  if (!modelLinksEnabled || modelViewMode === "closed")
+    return <div className={className}>{children}</div>;
 
-  const vis = () => {
-    if (modelViewMode === "closed") openModelAt("split", kobling);
-    else focusFromUI(kobling);
-  };
+  const vis = () => focusFromUI(kobling);
   const vedKlikk = (hendelse: MouseEvent<HTMLDivElement>) => {
     const mål = hendelse.target as HTMLElement;
     const egen = mål.closest(EGEN_OPPFØRSEL);
