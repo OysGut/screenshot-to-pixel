@@ -70,6 +70,6 @@ use the editor.
 - Lifecycle (archive, sign-off, reopen, `versjonId`): only `src/utils/lifecycle.ts`; lists get `aktivtScenario`, the map shows archived objects only with `showArchived`.
 - Search: synonyms, ranking, ETA and Kartverket parsing only in `src/utils/searchEngine.ts`; `OperationalSearch.tsx` only renders.
 - Test data: constructed scenario text ends with ` (dummy)` in the data; `src/lib/dummy.ts`, `<DummyText>`. Never on schema names or code values.
-- Symbol coverage and scenario jumps: `src/lib/symboldekning.ts`; chips only render it.
+- Symbol coverage, scenario jumps: `src/lib/symboldekning.ts`.
 - Scenario sets: registry `src/data/scenarios/index.ts`, one file per set; the app edits a `ferskKopi`. Map centre, weather place and `navnerom` come from the active set; all share `SCENARIOTID`.
 - Actor colours: `--etat-*`; black ones add `-kant` and `-ton`, read through `fargevariabel`.
