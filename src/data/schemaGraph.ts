@@ -1138,11 +1138,36 @@ export function brukAv(typenavn: string): Bruk[] {
 
 /* ───────────── Fokus ───────────── */
 
+/** En relasjon mellom to klasser, slik den er tegnet i diagrammene (fra og til som i SchemaRelation). */
+export interface Relasjonsmål {
+  fra: string;
+  til: string;
+}
+
 export interface Skjemamål {
   entityId: string;
   attributeName?: string;
   constraintName?: string;
   codeValue?: string;
+  /** Kodelisten codeValue hører til når entityId er klassen som bruker den. */
+  codeListId?: string;
+  relasjon?: Relasjonsmål;
+}
+
+const RELASJONSTYPE_FAG: Record<string, string> = {
+  komposisjon: "Komposisjon",
+  aggregering: "Aggregering",
+  assosiasjon: "Assosiasjon",
+  arv: "Arv",
+};
+
+/** Relasjonen slik den er definert i et av diagrammene. */
+export function finnRelasjon(mål: Relasjonsmål | undefined): SchemaRelation | undefined {
+  if (!mål) return undefined;
+  for (const diagram of SCHEMA_DIAGRAMS)
+    for (const relasjon of diagram.relasjoner)
+      if (relasjon.fra === mål.fra && relasjon.til === mål.til) return relasjon;
+  return undefined;
 }
 
 export const finnAttributt = (entitet: SchemaEntity, umlName: string | undefined) =>
@@ -1153,7 +1178,12 @@ export const finnRestriksjon = (entitet: SchemaEntity, umlName: string | undefin
 
 /** Stien slik den vises i fokusbanneret, f.eks. `Drone.synsfelt` eller `TypeKontekst = spenningsløsKraftledning`. */
 export function fokussti(mål: Skjemamål): string {
-  if (mål.attributeName) return `${mål.entityId}.${mål.attributeName}`;
+  if (mål.relasjon) {
+    const rolle = finnRelasjon(mål.relasjon)?.rolle;
+    return `${mål.relasjon.fra} → ${mål.relasjon.til}${rolle ? ` (${rolle})` : ""}`;
+  }
+  if (mål.attributeName)
+    return `${mål.entityId}.${mål.attributeName}${mål.codeValue ? ` = ${mål.codeValue}` : ""}`;
   if (mål.constraintName) return `{${mål.constraintName}}`;
   if (mål.codeValue) return `${mål.entityId} = ${mål.codeValue}`;
   return mål.entityId;
@@ -1188,6 +1218,14 @@ export interface Elementinfo {
 export function elementinfo(mål: Skjemamål): Elementinfo | null {
   const entitet = finnEntitet(mål.entityId);
   if (!entitet) return null;
+  const relasjon = finnRelasjon(mål.relasjon);
+  if (relasjon) {
+    const mult = (m: Multiplisitet | undefined) => (m ? ` [${m}]` : "");
+    return {
+      definisjon: `${RELASJONSTYPE_FAG[relasjon.type] ?? "Relasjon"} fra ${relasjon.fra}${mult(relasjon.fraMult)} til ${relasjon.til}${mult(relasjon.tilMult)}${relasjon.rolle ? ` med rollen ${relasjon.rolle}` : ""}.`,
+      fagNavn: relasjon.fagRolle ?? "relasjon",
+    };
+  }
   const del =
     finnAttributt(entitet, mål.attributeName) ?? finnRestriksjon(entitet, mål.constraintName);
   if (del) {

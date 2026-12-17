@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Klassekort } from "./Klassekort";
 import { useSchemaExplorer } from "@/context/SchemaExplorerContext";
 import {
+  HODEHØYDE,
+  RADHØYDE,
   finnEntitet,
   synligeNoder,
   type Multiplisitet,
@@ -12,8 +14,10 @@ import {
   begrensZoom,
   brikkested,
   diagramrektangler,
+  koblingslinje,
   omriss,
   relasjonslinjer,
+  sentrertMed,
   sentrertPå,
   startutsnitt,
   tilpasset,
@@ -126,6 +130,7 @@ export function Diagramlerret({ diagram, scenario }: DiagramlerretProps) {
         )
       : [];
     const mål = medArv.length > 1 ? omriss(medArv) : klasse;
+    const naboer = panTarget.også.flatMap((id) => rektangler.get(id) ?? []);
     /* Panelet glir inn når modellen åpnes; utsnittet beregnes først når bredden har satt seg. */
     const ro = Math.max(0, 340 - (performance.now() - sistEndret.current));
     let ferdig = 0;
@@ -133,7 +138,11 @@ export function Diagramlerret({ diagram, scenario }: DiagramlerretProps) {
       sistePan.current = panTarget.n;
       automatisk.current = false;
       setAnimer(true);
-      setUtsnitt((forrige) => sentrertPå(mål, størrelse.b, størrelse.h, forrige.z));
+      setUtsnitt((forrige) =>
+        naboer.length > 0
+          ? sentrertMed(mål, naboer, størrelse.b, størrelse.h, forrige.z)
+          : sentrertPå(mål, størrelse.b, størrelse.h, forrige.z),
+      );
       ferdig = window.setTimeout(() => setAnimer(false), 420);
     }, ro);
     return () => {
@@ -219,6 +228,23 @@ export function Diagramlerret({ diagram, scenario }: DiagramlerretProps) {
 
   const rute = 26 * utsnitt.z;
 
+  /* Buen fra attributtraden i fokus til kodelisten eller datatypen den henter verdier fra. */
+  const kobling = useMemo(() => {
+    if (!schemaFocus?.attributeName) return null;
+    const entitet = finnEntitet(schemaFocus.entityId);
+    const indeks = entitet?.attributter.findIndex((x) => x.umlName === schemaFocus.attributeName);
+    const attributt = indeks === undefined ? undefined : entitet?.attributter[indeks];
+    const fra = rektangler.get(schemaFocus.entityId);
+    const til = attributt ? rektangler.get(attributt.type) : undefined;
+    const node = noder.find((x) => x.id === schemaFocus.entityId);
+    if (!attributt || indeks === undefined || !fra || !til || !node) return null;
+    const fraY = node.kompakt
+      ? fra.y + fra.h / 2
+      : fra.y + HODEHØYDE + 1 + indeks * RADHØYDE + RADHØYDE / 2;
+    return { sti: koblingslinje(fra, fraY, til, til.y + HODEHØYDE / 2), type: attributt.type };
+  }, [schemaFocus, rektangler, noder]);
+  const relasjonsfokus = schemaFocus?.relasjon ?? null;
+
   return (
     <div
       ref={lerret}
@@ -253,14 +279,20 @@ export function Diagramlerret({ diagram, scenario }: DiagramlerretProps) {
         >
           {linjer.map((linje) => {
             const ender = [linje.relasjon.fra, linje.relasjon.til];
-            const aktiv =
-              (schemaFocus !== null && ender.includes(schemaFocus.entityId)) ||
-              (liveObject !== null && ender.includes(liveObject.entityId));
+            const eksakt =
+              relasjonsfokus !== null &&
+              linje.relasjon.fra === relasjonsfokus.fra &&
+              linje.relasjon.til === relasjonsfokus.til;
+            const aktiv = relasjonsfokus
+              ? eksakt
+              : (schemaFocus !== null && ender.includes(schemaFocus.entityId)) ||
+                (liveObject !== null && ender.includes(liveObject.entityId));
             return (
               <g
                 key={linje.nøkkel}
                 data-relasjon={linje.nøkkel}
                 data-aktiv={aktiv ? "" : undefined}
+                data-fokus={eksakt ? "" : undefined}
               >
                 <path
                   d={linje.sti}
@@ -272,6 +304,12 @@ export function Diagramlerret({ diagram, scenario }: DiagramlerretProps) {
               </g>
             );
           })}
+          {kobling && (
+            <g data-kobling={kobling.type}>
+              <path d={kobling.sti} className="gh-uml-kobling" />
+              <path d={kobling.sti} className="gh-uml-puls" />
+            </g>
+          )}
         </svg>
 
         {linjer.flatMap((linje) => {

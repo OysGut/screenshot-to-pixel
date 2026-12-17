@@ -1,5 +1,7 @@
 import { DummyText } from "@/components/DummyText";
 import { ScanEye } from "lucide-react";
+import { Modellfelt } from "@/components/ModelLinkedField";
+import { feltkobling } from "@/lib/modellkobling";
 import { SchemaSpotlight } from "@/components/SchemaSpotlight";
 import {
   TILGJENGELIGHET_HENDELSE,
@@ -106,6 +108,7 @@ export function Ressurstillegg({
             label="Operasjonssentral-kortet"
             xray={{ tekst: "TilgjengelighetOps", mål: { entityId: "Ressurs", attributeName: "tilgjengelighetOps" } }}
           >
+          <Modellfelt kobling={feltkobling(ressurs.ressursType, "tilgjengelighetOps", ressurs.tilgjengelighetOps)}>
           <Tilgjengelighetsboks
             rolle="Operasjonssentralen"
             attributt="tilgjengelighetOps"
@@ -115,12 +118,14 @@ export function Ressurstillegg({
               handlinger.onTilgjengelighet(id, { tilgjengelighetOps })
             }
           />
+          </Modellfelt>
           </SchemaSpotlight>
           <SchemaSpotlight
             anchorId="tilgjengelighet-hendelse"
             label="Innsatsleder-kortet"
             xray={{ tekst: "TilgjengelighetHendelse", mål: { entityId: "Ressurs", attributeName: "tilgjengelighetHendelse" } }}
           >
+          <Modellfelt kobling={feltkobling(ressurs.ressursType, "tilgjengelighetHendelse", ressurs.tilgjengelighetHendelse)}>
           <Tilgjengelighetsboks
             rolle="Innsatsleder på stedet"
             attributt="tilgjengelighetHendelse"
@@ -130,6 +135,7 @@ export function Ressurstillegg({
               handlinger.onTilgjengelighet(id, { tilgjengelighetHendelse })
             }
           />
+          </Modellfelt>
           </SchemaSpotlight>
         </div>
         {ulik && (

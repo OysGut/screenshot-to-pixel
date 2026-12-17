@@ -4,7 +4,9 @@ import { Kodetekst } from "./Skjemamerknader";
 import type * as GeoJSON from "geojson";
 import { useEffect, useState, type ReactNode } from "react";
 import { Check, Copy, MousePointerClick, PanelRightClose } from "lucide-react";
+import { Modellfelt } from "@/components/ModelLinkedField";
 import { SchemaSpotlight, type Røntgenmerke } from "@/components/SchemaSpotlight";
+import { feltkobling, klassekobling, relasjonskobling } from "@/lib/modellkobling";
 import { finnEntitet } from "@/data/schemaGraph";
 import { egenskapsmål } from "@/lib/nabolag";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -173,9 +175,11 @@ export function Inspeksjonspanel({ oppføring, onLukk, ...detaljprops }: PanelPr
         <div className="min-w-0 flex-1">
           {oppføring ? (
             <>
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-primary">
-                {oppføring.klasse}
-              </p>
+              <Modellfelt kobling={klassekobling(oppføring.klasse)} className="w-fit pr-7">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-primary">
+                  {oppføring.klasse}
+                </p>
+              </Modellfelt>
               <h2 className="text-base font-semibold leading-snug text-foreground">
                 <DummyText text={oppføring.tittel} />
               </h2>
@@ -507,9 +511,11 @@ function Detaljer({
             label={`Egenskapen ${nøkkel}`}
             xray={feltmerke(klasse, nøkkel)}
           >
-            <Rad navn={nøkkel} utledet={utledede.includes(nøkkel)}>
-              {verdi(nøkkel, innhold)}
-            </Rad>
+            <Modellfelt className="gh-modellfelt-rad" kobling={feltkobling(klasse, nøkkel, innhold)}>
+              <Rad navn={nøkkel} utledet={utledede.includes(nøkkel)}>
+                {verdi(nøkkel, innhold)}
+              </Rad>
+            </Modellfelt>
           </SchemaSpotlight>
         ))}
       </Seksjon>
@@ -522,8 +528,16 @@ function Detaljer({
               : typeof innhold === "string"
                 ? [innhold]
                 : [];
+            const første = ider[0] ? register.get(ider[0]) : undefined;
+            const live =
+              ider.length === 0 ? "ingen" : ider.length === 1 ? (første?.tittel ?? ider[0]) : `${ider.length} stk.`;
             return (
-              <Rad key={nøkkel} navn={nøkkel}>
+              <Modellfelt
+                key={nøkkel}
+                className="gh-modellfelt-rad"
+                kobling={relasjonskobling(klasse, nøkkel, første?.klasse, live)}
+              >
+              <Rad navn={nøkkel}>
                 {ider.length === 0 ? (
                   <span className="text-muted-foreground">
                     {nøkkel === "hendelseId" ? "Ingen – fri ressurs" : "Ingen"}
@@ -538,10 +552,21 @@ function Detaljer({
                   </ul>
                 )}
               </Rad>
+              </Modellfelt>
             );
           })}
           {[...grupper.entries()].map(([gruppeklasse, medlemmer]) => (
-            <Rad key={gruppeklasse} navn={`← ${gruppeklasse}`}>
+            <Modellfelt
+              key={gruppeklasse}
+              className="gh-modellfelt-rad"
+              kobling={relasjonskobling(
+                klasse,
+                `← ${gruppeklasse}`,
+                gruppeklasse,
+                medlemmer.length === 1 ? medlemmer[0]?.tittel : `${medlemmer.length} stk.`,
+              )}
+            >
+            <Rad navn={`← ${gruppeklasse}`}>
               <ul className="space-y-1">
                 {medlemmer.map((medlem) => (
                   <li key={medlem.id}>
@@ -550,6 +575,7 @@ function Detaljer({
                 ))}
               </ul>
             </Rad>
+            </Modellfelt>
           ))}
         </Seksjon>
       )}
@@ -562,26 +588,28 @@ function Detaljer({
           xray={IDENTIFIKASJONSMERKE}
         >
         <Seksjon tittel="Fellesegenskaper">
-          <Rad navn="lokalId">
-            <code className="break-all font-mono text-xs">{String(identifikasjon["lokalId"])}</code>
-          </Rad>
-          <Rad navn="navnerom">
-            <code className="break-all font-mono text-xs">
-              {String(identifikasjon["navnerom"])}
-            </code>
-          </Rad>
-          {typeof identifikasjon["versjonId"] === "string" && (
-            <Rad navn="versjonId">
-              <code className="font-mono text-xs">{identifikasjon["versjonId"]}</code>
-            </Rad>
+          {(["lokalId", "navnerom", "versjonId"] as const).map((felt) =>
+            typeof identifikasjon[felt] === "string" ? (
+              <Modellfelt
+                key={felt}
+                className="gh-modellfelt-rad"
+                kobling={feltkobling("Identifikasjon", felt, identifikasjon[felt], klasse)}
+              >
+                <Rad navn={felt}>
+                  <code className="break-all font-mono text-xs">{String(identifikasjon[felt])}</code>
+                </Rad>
+              </Modellfelt>
+            ) : null,
           )}
           {FELLES_NØKLER.slice(1).map((nøkkel) => {
             const innhold = data[nøkkel];
             if (typeof innhold !== "string") return null;
             return (
-              <Rad key={nøkkel} navn={nøkkel}>
-                {erTidspunkt(innhold) ? formaterTid(innhold) : innhold}
-              </Rad>
+              <Modellfelt key={nøkkel} className="gh-modellfelt-rad" kobling={feltkobling(klasse, nøkkel, innhold)}>
+                <Rad navn={nøkkel}>
+                  {erTidspunkt(innhold) ? formaterTid(innhold) : <DummyText text={innhold} />}
+                </Rad>
+              </Modellfelt>
             );
           })}
         </Seksjon>
@@ -635,7 +663,7 @@ function AktørPerspektivMatrise({
           Utledet status
         </h3>
         <dl className="mt-1.5 space-y-1.5">
-          <div>
+          <Modellfelt kobling={feltkobling(hendelse.hendelsesType, "prioritet", hendelse.prioritet)}>
             <dt className="inline font-mono text-xs font-semibold text-primary">/prioritet </dt>
             <dd className="inline text-sm font-semibold text-foreground">
               {etikett(PRIORITET_HENDELSE, hendelse.prioritet)}
@@ -645,8 +673,10 @@ function AktørPerspektivMatrise({
                 ? `Styres av ${navneliste(styrerPrioritet)}, som har satt høyeste prioritet.`
                 : "Ingen etat har satt prioritet."}
             </dd>
-          </div>
-          <div>
+          </Modellfelt>
+          <Modellfelt
+            kobling={feltkobling(hendelse.hendelsesType, "kompleksitet", hendelse.kompleksitet)}
+          >
             <dt className="inline font-mono text-xs font-semibold text-primary">/kompleksitet </dt>
             <dd className="inline text-sm font-semibold text-foreground">
               {etikett(KOMPLEKSITET, hendelse.kompleksitet)}
@@ -656,7 +686,7 @@ function AktørPerspektivMatrise({
                 ? `Styres av ${navneliste(styrerKompleksitet)}, som har satt høyeste kompleksitet.`
                 : "Ingen etat har satt kompleksitet."}
             </dd>
-          </div>
+          </Modellfelt>
         </dl>
       </div>
       </SchemaSpotlight>
@@ -697,13 +727,17 @@ function AktørPerspektivMatrise({
                 className={`border-t border-border ${kode === perspektiv ? "bg-secondary" : ""}`}
               >
                 <th scope="row" className="py-1.5 pl-1 text-xs font-semibold text-foreground">
-                  <span className="flex items-center gap-1.5">
-                    <span
-                      style={fargevariabel(AKTØRFARGE[kode])}
-                      className="size-2.5 shrink-0 rounded-full bg-(--f)"
-                    />
-                    {navn}
-                  </span>
+                  <Modellfelt
+                    kobling={feltkobling("AktørPerspektiv", "aktør", kode, hendelse.hendelsesType)}
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <span
+                        style={fargevariabel(AKTØRFARGE[kode])}
+                        className="size-2.5 shrink-0 rounded-full bg-(--f)"
+                      />
+                      {navn}
+                    </span>
+                  </Modellfelt>
                 </th>
                 <td className="px-1 py-1.5">
                   <select

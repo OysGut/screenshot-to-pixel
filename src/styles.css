@@ -1722,3 +1722,115 @@
     transition: none;
   }
 }
+
+/* ───────────── Datapunkt → datamodell ───────────── */
+
+.gh-modellfelt {
+  position: relative;
+  margin: -2px -6px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    box-shadow 0.15s;
+}
+
+.gh-modellfelt:hover,
+.gh-modellfelt:focus-within {
+  background: color-mix(in oklch, var(--pk, var(--spot)) 9%, transparent);
+  box-shadow: inset 2px 0 0 var(--pk, var(--spot));
+}
+
+.gh-modellfelt[data-modellfokus] {
+  background: color-mix(in oklch, var(--pk, var(--spot)) 16%, transparent);
+  box-shadow:
+    inset 3px 0 0 var(--pk, var(--spot)),
+    0 0 0 1px color-mix(in oklch, var(--pk, var(--spot)) 55%, transparent),
+    0 0 14px color-mix(in oklch, var(--pk, var(--spot)) 30%, transparent);
+}
+
+/* En rad inni en annen koblet rad: bare den innerste markeres. */
+.gh-modellfelt:has(.gh-modellfelt:hover) {
+  background: transparent;
+  box-shadow: none;
+}
+
+.gh-modellfelt-knapp {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 2;
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border: 1px solid color-mix(in oklch, var(--pk, var(--spot)) 60%, transparent);
+  border-radius: 3px;
+  background: var(--panel);
+  color: var(--pk, var(--spot));
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.gh-modellfelt:hover > .gh-modellfelt-knapp,
+.gh-modellfelt-knapp:focus-visible,
+.gh-modellfelt[data-modellfokus] > .gh-modellfelt-knapp {
+  opacity: 1;
+}
+
+.gh-modellfelt:has(.gh-modellfelt:hover) > .gh-modellfelt-knapp {
+  opacity: 0;
+}
+
+.gh-modellfelt-knapp:hover,
+.gh-modellfelt-knapp:focus-visible {
+  outline: none;
+  background: var(--pk, var(--spot));
+  color: oklch(0.14 0.02 250);
+}
+
+/* Buen fra attributtraden til kodelisten eller datatypen den bruker. */
+.gh-uml-kobling {
+  fill: none;
+  stroke: var(--spot);
+  stroke-width: 1.6;
+  stroke-dasharray: 5 4;
+  opacity: 0.9;
+}
+
+[data-relasjon][data-fokus] .gh-uml-linje {
+  stroke-width: 2.6;
+  filter: drop-shadow(0 0 6px var(--spot));
+}
+
+/* Et klikk i grensesnittet tenner raden i modellen med et kort blink. */
+.gh-kort[data-fra-ui] .gh-kort-rad[data-valgt],
+.gh-kort[data-fra-ui] .gh-kort-hode[data-valgt] {
+  animation: gh-rad-blink 0.7s ease-out 2;
+}
+
+@keyframes gh-rad-blink {
+  0% {
+    background: color-mix(in oklch, var(--spot) 70%, transparent);
+    box-shadow:
+      inset 3px 0 0 var(--spot),
+      0 0 18px var(--spot);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gh-kort[data-fra-ui] .gh-kort-rad[data-valgt],
+  .gh-kort[data-fra-ui] .gh-kort-hode[data-valgt] {
+    animation: none;
+  }
+}
+
+/* Rader i detaljpanelet: siktet står i margen til venstre, så det aldri dekker verdien. */
+.gh-modellfelt-rad > .gh-modellfelt-knapp {
+  top: 4px;
+  right: auto;
+  left: -9px;
+  width: 14px;
+  height: 14px;
+}

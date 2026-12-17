@@ -14,8 +14,10 @@ import {
   finnEntitet,
   hjemmediagram,
   type Diagramnavn,
+  type Relasjonsmål,
   type Skjemamål,
 } from "@/data/schemaGraph";
+import { fokusnaboer, type Modellkobling } from "@/lib/modellkobling";
 import { liveobjekt, type Liveobjekt } from "@/lib/nabolag";
 import type { Register } from "@/lib/situasjonsbilde";
 import { treffFor } from "@/lib/skjemautforsker";
@@ -30,6 +32,10 @@ export interface SchemaFocus {
   attributeName?: string;
   constraintName?: string;
   codeValue?: string;
+  codeListId?: string;
+  relasjon?: Relasjonsmål;
+  /** Verdien datapunktet i grensesnittet hadde da det ble klikket, og senere endringer av den. */
+  liveValue?: string;
   uiAnchor?: string;
   source: FocusSource;
   activeInstanceIndex: number;
@@ -40,6 +46,8 @@ export interface PanTarget {
   entityId: string;
   /** Ta med superklassene i utsnittet, slik at arvede verdier også er synlige. */
   medSuperklasser: boolean;
+  /** Kodelisten eller naboklassen som skal få plass i utsnittet sammen med klassen. */
+  også: readonly string[];
   n: number;
 }
 
@@ -65,9 +73,14 @@ interface SchemaExplorerValue {
   panTarget: PanTarget | null;
   focusFromModel: (mål: Skjemamål) => void;
   /** Fokus fra et skjemamerke i grensesnittet: modellen viser elementet, kartet står i ro. */
-  focusFromUI: (mål: Skjemamål) => void;
+  focusFromUI: (mål: Skjemamål | Modellkobling) => void;
+  /** Datapunktet i fokus har fått ny verdi: modellen følger med uten å flytte utsnittet. */
+  refreshUIFocus: (mål: Modellkobling) => void;
+  /** Av i ren operativ modus, der datamodellen ikke skal kunne åpnes fra detaljpanelet. */
+  modelLinksEnabled: boolean;
+  setModelLinksEnabled: (på: boolean) => void;
   /** Åpner modellen på elementet som er i fokus, eller på klassen til valgt objekt. */
-  openModelAt: (mode: "split" | "fullscreen", mål?: Skjemamål) => void;
+  openModelAt: (mode: "split" | "fullscreen", mål?: Skjemamål | Modellkobling) => void;
   clearSchemaFocus: () => void;
   nextMatchingInstance: () => void;
   prevMatchingInstance: () => void;
@@ -95,6 +108,7 @@ export function SchemaExplorerProvider({
   const [showFellesegenskaper, setShowFellesegenskaper] = useState(false);
   const [schemaFocus, setSchemaFocus] = useState<SchemaFocus | null>(null);
   const [panTarget, setPanTarget] = useState<PanTarget | null>(null);
+  const [modelLinksEnabled, setModelLinksEnabled] = useState(true);
 
   const liveObject = useMemo(
     () => (selectedId ? liveobjekt(register.get(selectedId)) : null),
@@ -131,30 +145,65 @@ export function SchemaExplorerProvider({
   pakke.current = activePackage;
 
   /** Bytter til fanen der klassen vises med egenskapene sine, og ber diagrammet panorere dit. */
-  const visKlasse = useCallback((entityId: string, medSuperklasser = false) => {
-    const entitet = finnEntitet(entityId);
-    if (!entitet) return;
-    const vistFullt = finnDiagram(pakke.current).noder.some(
-      (node) => node.id === entityId && !node.kompakt && !node.felles,
-    );
-    if (!vistFullt) {
+  const visKlasse = useCallback(
+    (
+      entityId: string,
+      medSuperklasser = false,
+      også: readonly string[] = [],
+      fane?: Diagramnavn,
+    ) => {
+      const entitet = finnEntitet(entityId);
+      if (!entitet) return;
       if (entitet.pakke === "Fellesegenskaper") setShowFellesegenskaper(true);
-      else setActivePackage(hjemmediagram(entitet));
-    }
-    setPanTarget((forrige) => ({ entityId, medSuperklasser, n: (forrige?.n ?? 0) + 1 }));
-  }, []);
+      if (fane) {
+        setActivePackage(fane);
+      } else {
+        const vistFullt = finnDiagram(pakke.current).noder.some(
+          (node) => node.id === entityId && !node.kompakt && !node.felles,
+        );
+        if (!vistFullt && entitet.pakke !== "Fellesegenskaper")
+          setActivePackage(hjemmediagram(entitet));
+      }
+      setPanTarget((forrige) => ({
+        entityId,
+        medSuperklasser,
+        også,
+        n: (forrige?.n ?? 0) + 1,
+      }));
+    },
+    [],
+  );
 
   const focusFromModel = useCallback((mål: Skjemamål) => {
     setSchemaFocus({ ...mål, uiAnchor: ankerFor(mål), source: "model", activeInstanceIndex: 0 });
   }, []);
 
   const focusFromUI = useCallback(
-    (mål: Skjemamål) => {
-      setSchemaFocus({ ...mål, uiAnchor: ankerFor(mål), source: "ui", activeInstanceIndex: 0 });
-      visKlasse(mål.entityId);
+    (mål: Skjemamål | Modellkobling) => {
+      const { packageName, isFellesegenskap, ...resten } = mål as Partial<Modellkobling> & Skjemamål;
+      setSchemaFocus({
+        ...resten,
+        uiAnchor: ankerFor(resten),
+        source: "ui",
+        activeInstanceIndex: 0,
+      });
+      if (isFellesegenskap) setShowFellesegenskaper(true);
+      visKlasse(resten.entityId, false, fokusnaboer(resten), packageName);
     },
     [visKlasse],
   );
+
+  const refreshUIFocus = useCallback((mål: Modellkobling) => {
+    setSchemaFocus((forrige) => {
+      if (!forrige || forrige.source !== "ui") return forrige;
+      const { codeValue: _kode, liveValue: _verdi, ...uendret } = forrige;
+      return {
+        ...uendret,
+        ...(mål.codeValue ? { codeValue: mål.codeValue } : {}),
+        ...(mål.liveValue ? { liveValue: mål.liveValue } : {}),
+      };
+    });
+  }, []);
 
   const clearSchemaFocus = useCallback(() => setSchemaFocus(null), []);
 
@@ -179,7 +228,7 @@ export function SchemaExplorerProvider({
   }, [liveId, liveKlasse, åpen, visKlasse]);
 
   const openModelAt = useCallback(
-    (mode: "split" | "fullscreen", mål?: Skjemamål) => {
+    (mode: "split" | "fullscreen", mål?: Skjemamål | Modellkobling) => {
       setModelViewMode(mode);
       if (mål) focusFromUI(mål);
     },
@@ -222,6 +271,9 @@ export function SchemaExplorerProvider({
       panTarget,
       focusFromModel,
       focusFromUI,
+      refreshUIFocus,
+      modelLinksEnabled,
+      setModelLinksEnabled,
       openModelAt,
       clearSchemaFocus,
       nextMatchingInstance,
@@ -240,6 +292,8 @@ export function SchemaExplorerProvider({
       panTarget,
       focusFromModel,
       focusFromUI,
+      refreshUIFocus,
+      modelLinksEnabled,
       openModelAt,
       clearSchemaFocus,
       nextMatchingInstance,

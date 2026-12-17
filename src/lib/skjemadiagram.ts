@@ -268,3 +268,47 @@ export function relasjonslinjer(diagram: SchemaDiagram, visFelles: boolean): Rel
     };
   });
 }
+
+/* ───────────── Kobling fra egenskap til kodeliste ───────────── */
+
+/**
+ * Buen fra en attributtrad til kodelisten den henter verdier fra. Ligger kortene side om side går
+ * buen mellom kantene som vender mot hverandre; står de over hverandre går den ut på høyre side.
+ */
+export function koblingslinje(fra: Rektangel, fraY: number, til: Rektangel, tilY: number): string {
+  const tilHøyre = til.x >= fra.x + fra.b;
+  const tilVenstre = til.x + til.b <= fra.x;
+  if (!tilHøyre && !tilVenstre) {
+    const start = fra.x + fra.b;
+    const slutt = til.x + til.b;
+    const ut = Math.max(start, slutt) + 70;
+    return `M${start},${fraY} C${ut},${fraY} ${ut},${tilY} ${slutt},${tilY}`;
+  }
+  const start = tilHøyre ? fra.x + fra.b : fra.x;
+  const slutt = tilHøyre ? til.x : til.x + til.b;
+  const drag = Math.max(40, Math.abs(slutt - start) / 2) * (tilHøyre ? 1 : -1);
+  return `M${start},${fraY} C${start + drag},${fraY} ${slutt - drag},${tilY} ${slutt},${tilY}`;
+}
+
+/**
+ * Utsnittet som viser klassen i fokus sammen med naboene, når de får plass på lesbar skala.
+ * Ellers sentreres klassen alene.
+ */
+export function sentrertMed(
+  klasse: Rektangel,
+  naboer: readonly Rektangel[],
+  bredde: number,
+  høyde: number,
+  zoom: number,
+): Utsnitt {
+  if (naboer.length === 0) return sentrertPå(klasse, bredde, høyde, zoom);
+  const samlet = omriss([klasse, ...naboer]);
+  const passer = Math.min((bredde - 64) / samlet.b, (høyde - 64) / samlet.h);
+  if (passer < MINSTE_LESBARE_ZOOM) return sentrertPå(klasse, bredde, høyde, zoom);
+  const z = Math.min(passer, Math.min(1, Math.max(zoom, 0.8)));
+  return {
+    x: bredde / 2 - (samlet.x + samlet.b / 2) * z,
+    y: høyde / 2 - (samlet.y + samlet.h / 2) * z,
+    z,
+  };
+}

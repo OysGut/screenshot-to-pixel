@@ -1,6 +1,6 @@
 import { DummyText } from "@/components/DummyText";
 import { ArrowRight, Crosshair, TriangleAlert } from "lucide-react";
-import type { CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Kodetekst } from "@/components/situasjon/Skjemamerknader";
 import type { NotationMode, SchemaFocus } from "@/context/SchemaExplorerContext";
@@ -147,7 +147,28 @@ export function Klassekort({
   const uml = notasjon === "uml";
   const kompakt = node.kompakt ?? false;
   const iFokus = fokus?.entityId === entitet.id;
-  const klasseValgt = iFokus && !fokus.attributeName && !fokus.constraintName && !fokus.codeValue;
+  /* Kodeverdien i fokus: valgt i kodelisten selv, eller verdien på egenskapen som bruker listen. */
+  const kodeIFokus =
+    fokus && fokus.codeValue && (fokus.codeListId ? fokus.codeListId === entitet.id : iFokus)
+      ? fokus.codeValue
+      : null;
+  const brukesAvFokus = fokus?.codeListId === entitet.id;
+  const rull = useRef<HTMLDivElement>(null);
+  const kodeindeks = kodeIFokus ? entitet.verdier.findIndex((v) => v.kode === kodeIFokus) : -1;
+  /* Lange kodelister ruller inni kortet; verdien i fokus skal alltid være synlig. */
+  useEffect(() => {
+    const liste = rull.current;
+    if (!liste || kodeindeks < 0) return;
+    const topp = kodeindeks * RADHØYDE;
+    if (topp >= liste.scrollTop && topp + RADHØYDE <= liste.scrollTop + liste.clientHeight) return;
+    liste.scrollTop = Math.max(0, topp - (liste.clientHeight - RADHØYDE) / 2);
+  }, [kodeindeks]);
+  const klasseValgt =
+    iFokus &&
+    !fokus.attributeName &&
+    !fokus.constraintName &&
+    !fokus.codeValue &&
+    !fokus.relasjon;
   const hjem = hjemmediagram(entitet);
   const stil = {
     left: node.x,
@@ -197,7 +218,7 @@ export function Klassekort({
   const egenskaper = entitet.attributter.map((x) =>
     rad(
       x.umlName,
-      iFokus && fokus.attributeName === x.umlName,
+      iFokus && !fokus.relasjon && fokus.attributeName === x.umlName,
       { entityId: entitet.id, attributeName: x.umlName },
       `${x.definisjon} Klikk for å se i kartet og løsningen.`,
       uml ? (
@@ -242,7 +263,7 @@ export function Klassekort({
     const symbol = SYMBOLER.get(`${entitet.id}/${v.kode}`);
     return rad(
       v.kode,
-      iFokus && fokus.codeValue === v.kode,
+      kodeIFokus === v.kode,
       { entityId: entitet.id, codeValue: v.kode },
       `${v.definisjon} Klikk for å se i kartet og løsningen.`,
       <>
@@ -268,7 +289,8 @@ export function Klassekort({
     <article
       aria-label={`${entitet.umlName}, ${STEREOTYPE_FAG[entitet.type].toLowerCase()}`}
       data-kort={entitet.id}
-      data-aktiv={iFokus ? "" : undefined}
+      data-aktiv={iFokus || brukesAvFokus ? "" : undefined}
+      data-fra-ui={(iFokus || brukesAvFokus) && fokus?.source === "ui" ? "" : undefined}
       data-live={live ? "" : undefined}
       style={stil}
       className="gh-kort"
@@ -343,6 +365,7 @@ export function Klassekort({
       ) : entitet.type === "CodeList" ? (
         <div key={notasjon} className="animate-in fade-in duration-300">
           <div
+            ref={rull}
             data-rull
             style={{ maxHeight: MAKS_KODERADER * RADHØYDE }}
             className="gh-kort-rull border-t border-foreground/8"

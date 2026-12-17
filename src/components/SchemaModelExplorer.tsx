@@ -72,6 +72,10 @@ function Kontekststripe({ scenario, register }: { scenario: Scenario; register: 
 
   const antall = matchingInstanceIds.length;
   const eksempel = eksempelFor(scenario, register, schemaFocus, activeInstanceId);
+  const kodeinfo =
+    schemaFocus.codeListId && schemaFocus.codeValue
+      ? elementinfo({ entityId: schemaFocus.codeListId, codeValue: schemaFocus.codeValue })
+      : null;
   return (
     <footer
       aria-label="Valgt element i datamodellen"
@@ -93,12 +97,34 @@ function Kontekststripe({ scenario, register }: { scenario: Scenario; register: 
             )}
           </p>
           <p className="mt-0.5 text-xs leading-snug text-foreground/85">{info.definisjon}</p>
+          {kodeinfo && schemaFocus.codeListId && (
+            <p data-testid="kodeverdi-i-fokus" className="mt-0.5 text-xs leading-snug text-foreground/85">
+              <code className="font-mono font-semibold text-(--spot)">
+                {schemaFocus.codeListId} = {schemaFocus.codeValue}
+              </code>{" "}
+              <span className="font-semibold">{kodeinfo.fagNavn}:</span> {kodeinfo.definisjon}
+            </p>
+          )}
           <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-muted-foreground">
             <span data-testid="antall-forekomster">
               <span className="font-mono font-semibold text-foreground">{antall}</span>{" "}
               {antall === 1 ? "forekomst" : "forekomster"} i Ringerike-scenariet
             </span>
-            {eksempel && (
+            {schemaFocus.liveValue ? (
+              <span data-testid="live-verdi" className="min-w-0">
+                Verdi i løsningen
+                {liveObject ? (
+                  <>
+                    {" "}
+                    på «<DummyText text={liveObject.tittel} />»
+                  </>
+                ) : null}
+                :{" "}
+                <code className="font-mono font-semibold text-json-tekst">
+                  <DummyText text={schemaFocus.liveValue} />
+                </code>
+              </span>
+            ) : eksempel && (
               <span data-testid="eksempelverdi" className="min-w-0">
                 {eksempel.verdi !== null ? "Verdi på" : "Eksempel:"} «{eksempel.fra}»
                 {eksempel.verdi !== null && (

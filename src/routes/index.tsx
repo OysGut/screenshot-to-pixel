@@ -385,7 +385,10 @@ function Løsning({
     spotlightActive,
     xrayMode,
     setXrayMode,
+    setModelLinksEnabled,
   } = useSchemaExplorer();
+  /* I ren operativ modus skal ingen klikk i detaljpanelet åpne datamodellen. */
+  useEffect(() => setModelLinksEnabled(!renModus), [renModus, setModelLinksEnabled]);
   const startRenModus = () => {
     setXrayMode(false);
     setModelViewMode("closed");
